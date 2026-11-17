@@ -1,0 +1,11 @@
+{
+  "name": "reelguard-playback",
+  "platforms": ["android"],
+  "android": {
+    "package": "com.reelguard.playback",
+    "modules": [
+      "com.reelguard.playback.ReelGuardPlaybackModule"
+    ]
+  }
+}
+
