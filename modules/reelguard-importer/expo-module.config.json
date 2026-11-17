@@ -1,0 +1,11 @@
+{
+  "name": "reelguard-importer",
+  "platforms": ["android"],
+  "android": {
+    "package": "com.reelguard.importer",
+    "modules": [
+      "com.reelguard.importer.ReelGuardImporterModule"
+    ]
+  }
+}
+
