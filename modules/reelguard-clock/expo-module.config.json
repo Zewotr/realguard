@@ -1,0 +1,11 @@
+{
+  "name": "reelguard-clock",
+  "platforms": ["android"],
+  "android": {
+    "package": "com.reelguard.clock",
+    "modules": [
+      "com.reelguard.clock.ReelGuardClockModule"
+    ]
+  }
+}
+
