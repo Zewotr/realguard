@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "ReelGuard",
+    "slug": "reelguard",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "reelguard",
+    "splash": {
+      "backgroundColor": "#eef2ef"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#172821"
+      },
+      "package": "com.reelguard.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-video",
+      "expo-sqlite"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
+
