@@ -107,3 +107,46 @@ export const PlaybackWatchdog = {
     return { remove: () => {} };
   },
 };
+
+export interface GuardedPlayerViewProps {
+  videoUri: string;
+  remainingAllowanceMs: number;
+  playbackPositionMs?: number;
+  isPaused?: boolean;
+  onEnforcementPaused?: (event: { nativeEvent: EnforcementPausedEvent }) => void;
+  onPlaybackProgress?: (event: { nativeEvent: { positionMs: number; durationMs: number; elapsedActiveMs: number } }) => void;
+  onPlaybackEnded?: () => void;
+  style?: any;
+}
+
+let NativeGuardedPlayerView: React.ComponentType<GuardedPlayerViewProps> | null = null;
+try {
+  const { requireNativeViewManager } = require('expo-modules-core');
+  NativeGuardedPlayerView = requireNativeViewManager('ReelGuardPlayback');
+} catch {
+  NativeGuardedPlayerView = null;
+}
+
+export const GuardedPlayerView: React.FC<GuardedPlayerViewProps> = (props) => {
+  const React = require('react');
+  if (NativeGuardedPlayerView) {
+    return React.createElement(NativeGuardedPlayerView, props);
+  }
+  // Fallback placeholder for tests and dev environments
+  const { View, Text } = require('react-native');
+  return React.createElement(
+    View,
+    {
+      style: [
+        { backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' },
+        props.style,
+      ],
+    },
+    React.createElement(
+      Text,
+      { style: { color: '#fff' } },
+      'Guarded Player (Safe Guard View Active)'
+    )
+  );
+};
+
