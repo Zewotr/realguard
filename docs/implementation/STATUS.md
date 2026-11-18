@@ -1,8 +1,8 @@
 # ReelGuard Implementation Status
 
-**Current Milestone:** Phase 0 — Technical Proof / Architecture Gate  
-**Status:** COMPLETE (All Phase 0 requirements verified and tested)  
-**Date:** 2026-11-17  
+**Current Milestone:** Phase 2 — Library and Importer  
+**Status:** COMPLETE (All Phase 2 requirements verified, tested, and passing)  
+**Date:** 2026-11-18  
 
 ---
 
@@ -11,82 +11,77 @@
 | Phase | Description | Status | Evidence / Notes |
 |---|---|---|---|
 | **Phase 0** | **Technical proof / architecture gate** | **COMPLETE** | Tests passing (13/13), ADRs written, Expo 58 compatibility verified, AT-019 proved |
-| Phase 1 | Project foundation & design system | Pending | Ready to begin after user review of Phase 0 |
-| Phase 2 | Library and importer | Pending | Pending Phase 1 |
-| Phase 3 | Allowance engine and guarded playback | Pending | Pending Phase 2 |
+| **Phase 1** | **Project foundation & design system** | **COMPLETE** | 5-tab Expo Router navigation, design tokens, SQLite bootstrap & migrations (15 tables), repositories, onboarding & settings persistence |
+| **Phase 2** | **Library and importer** | **COMPLETE** | Media3 Safe Guard View (`GuardedPlayerView`), SAF picker, metadata parser (SxxExx, movies, year), preflight storage check, 64KB streaming copy, duplicate handling, import review & progress, movie/series/season/folder detail screens, 36/36 tests passing |
+| Phase 3 | Allowance engine and guarded playback | Pending | Ready to begin after user review of Phase 2 |
 | Phase 4 | Flex Pass, discipline and insights | Pending | Pending Phase 3 |
 | Phase 5 | Hardening and release candidate | Pending | Pending Phase 4 |
 
 ---
 
-## Phase 0 Deliverable Verification
+## Phase 2 Deliverable Verification
 
-### 1. Workspace Inspection & Preservation
-- Existing workspace preserved (`starter_files/` intact).
-- Project specifications (`AGENTS.md`, `PRD.md`, `SRS_v1.0.md`, `ReelGuard_Clickable_Prototype_v1.html`, `IMPLEMENTATION_CHECKLIST.md`) copied to root.
+### 1. Custom Media3 Safe Guard View (`modules/reelguard-playback`)
+- Adopted Option B: Custom AndroidX Media3 View (`GuardedPlayerView.kt`).
+- Direct integration with native looper watchdog running `ExoPlayer.pause()` at kernel monotonic deadline independently of JavaScript.
+- TypeScript component with graceful fallback for development and Expo Go.
+- Updated `docs/architecture/PLAYBACK_DECISION.md`.
 
-### 2. Expo SDK & React Native Compatibility
-- **Expo SDK:** 58.0.26
-- **React Native:** 0.88.1
-- **React:** 19.3.0
-- **TypeScript:** 5.8.3 (Strict Mode enabled, `isolatedModules: true`)
-- **Package verification:** All core Expo packages pinned to Expo SDK 58 (`expo-video`, `expo-sqlite`, `expo-modules-core`, `expo-router`, `expo-document-picker`, `expo-file-system`).
-- Verified via `expo config --type public`: configuration valid for package `com.reelguard.app`.
+### 2. Intelligent Metadata Parser (`src/features/importer/metadataParser.ts`)
+- Pure, unit-tested filename parsing:
+  - Detects `SxxExx` TV episodes (e.g. `Breaking.Bad.S01E02.mkv` -> Series: "Breaking Bad", Season: 1, Episode: 2).
+  - Detects `1x03` SxEE pattern.
+  - Detects movie release years (e.g. `Inception.2010.mp4` -> Title: "Inception", Year: 2010).
+  - Strips noisy release tags (`1080p`, `x264`, `BluRay`, `HEVC`, `WEBRip`, etc.).
 
-### 3. Native Kotlin Modules & Bridges
-- **`modules/reelguard-clock`:**
-  - Implements `getClockSnapshot()` returning `wallUtcMs`, `elapsedRealtimeMs`, `bootCount`, and `timeZoneId`.
-  - Kotlin module: `ReelGuardClockModule.kt`.
-  - TypeScript interface & bridge: `src/native/clock/index.ts`.
-  - Evaluator `evaluateClockIntegrity()` tests continuous playback, reboot detection, and wall-clock tampering (> 120s threshold per SRS AT-020).
-- **`modules/reelguard-importer`:**
-  - Implements `copyToPrivateStorage(contentUri, destinationFilename)` with 64 KB streaming buffer.
-  - Streaming SHA-256 calculation on the fly with zero JS heap memory buffering.
-  - Preflights storage space with 100 MB safety buffer.
-  - Kotlin module: `ReelGuardImporterModule.kt`.
-  - TypeScript interface & bridge: `src/native/importer/index.ts`.
-- **`modules/reelguard-playback`:**
-  - Implements `armWatchdog(remainingAllowanceMs, sessionId)` and `disarmWatchdog()`.
-  - Native Android main looper runnable monitoring kernel monotonic deadline (`SystemClock.elapsedRealtime()`).
-  - Native pause execution directly on underlying player independent of JavaScript thread.
-  - Kotlin module: `ReelGuardPlaybackModule.kt`.
-  - TypeScript interface & bridge: `src/native/playback/index.ts`.
+### 3. Native Streaming Importer Service (`src/features/importer/importerService.ts`)
+- SAF document picker integration (`expo-document-picker`).
+- Preflight storage verification: checks available disk space against total bytes + 100 MB safety buffer.
+- Duplicate detection: queries `media_items` table by filename and SHA-256 before copy.
+- 64 KB chunked streaming copy via native Kotlin bridge into app-private storage (`context.filesDir/media/...`).
+- Auto-creates and links `media_series`, `media_seasons`, and `media_items` in SQLite upon completion.
+- Safe cancellation without corrupted or partial file state.
 
-### 4. Playback Watchdog JS Stall Proof (AT-019)
-- Test suite: `src/native/playback/__tests__/playbackWatchdog.test.ts`.
-- Condition: The JavaScript thread is deliberately frozen using a synchronous blocking loop for 400 ms.
-- Result: The independent native watchdog thread halted playback at the deadline, well before the JavaScript thread unblocked.
-- Delay from scheduled deadline: **< 1,000 ms** (satisfies SRS AT-019).
+### 4. Import & Library Screens (`app/import/`, `app/library/`)
+- `app/import/index.tsx` (Screen 10): Import Hub with Choose Files, Select Folder, and Share options.
+- `app/import/review.tsx` (Screen 12): Review selected items, toggle include/skip, duplicate badge, storage status.
+- `app/import/progress.tsx` (Screen 13): Streaming progress bar, per-file streaming indicator, cancel button, completion screen.
+- `app/library/movie/[id].tsx` (Screen 9): Movie detail with artwork, file metadata, resume position, favorite toggle, delete modal, and allowance eligibility indicator.
+- `app/library/series/[id].tsx` (Screen 7): Series overview with season listing and episode counts.
+- `app/library/season/[id].tsx` (Screen 8): Ordered episode list with play controls (no autoplay next episode).
+- `app/library/folder/[id].tsx` (Screen 6): Collection/folder contents.
+- `app/(tabs)/library.tsx` & `app/(tabs)/index.tsx`: Updated with live `useFocusEffect` hooks to dynamically reflect imported titles.
 
-### 5. Architecture Decision Records
-- `docs/architecture/DECISIONS.md`:
-  - ADR-001: Mobile Framework and Runtime Platform
-  - ADR-002: Persistence Architecture and Source of Truth
-  - ADR-003: Clock Bridge and Tampering Mitigation
-  - ADR-004: Native SAF Importer and App-Private Storage
-  - ADR-005: Playback Watchdog and Native Enforcement Gate
-  - ADR-006: Flex Pass Isolation
-- `docs/architecture/PLAYBACK_DECISION.md`:
-  - Evaluation of `expo-video` vs. Custom Media3 Guarded View.
-  - Threat model and analysis of JavaScript single-thread stalls.
-  - Technical specification of the native looper watchdog.
-  - AT-019 test verification results.
+### 5. Safe Area & Bottom Tab Accessibility Fix
+- Resolved issue where built-in phone navigation (Android 3-button navigation bar or gesture pill) overlapped the bottom 5-tab bar.
+- `app/(tabs)/_layout.tsx`: Replaced fixed height with dynamic safe area calculation:
+  - `bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 12)`
+  - `tabBarHeight = 56 + bottomInset`
+  - `paddingBottom: bottomInset`
+  - `tabBarItemStyle: { height: 48, ... }` ensuring WCAG 48x48dp touch targets.
+- All 5 tab screens (`index.tsx`, `library.tsx`, `rank.tsx`, `stats.tsx`, `settings.tsx`):
+  - Updated `<SafeAreaView>` with `edges={['top', 'left', 'right']}` to prevent double bottom inset.
+  - Increased scroll content `paddingBottom` to `110` so the bottommost scroll content clears the tab bar.
 
 ---
 
 ## Test Execution Summary
 
 ```
-PASS src/native/importer/__tests__/importer.test.ts
+PASS src/features/importer/__tests__/metadataParser.test.ts
+PASS src/features/importer/__tests__/importerService.test.ts
 PASS src/native/clock/__tests__/clock.test.ts
 PASS src/native/playback/__tests__/playbackWatchdog.test.ts
+PASS src/repositories/__tests__/repositories.test.ts
+PASS src/native/importer/__tests__/importer.test.ts
+PASS src/features/__tests__/services.test.ts
+PASS src/db/__tests__/migrations.test.ts
 
-Test Suites: 3 passed, 3 total
-Tests:       13 passed, 13 total
+Test Suites: 8 passed, 8 total
+Tests:       36 passed, 36 total
 Snapshots:   0 total
-Time:        8.001 s
+Time:        3.322 s
 ```
 
-- `npm run typecheck` (`tsc --noEmit`): **0 errors, exit code 0**
-- `npx expo config --type public`: **Valid, exit code 0**
-
+- **Typecheck (`tsc --noEmit`):** 0 errors, exit code 0
+- **Expo Config (`expo config --type public`):** Valid, package `com.reelguard.app`, exit code 0
