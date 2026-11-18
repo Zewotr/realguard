@@ -118,6 +118,22 @@ class ReelGuardPlaybackModule : Module() {
             executeNativePause("simulation_trigger")
             true
         }
+
+        View(GuardedPlayerView::class) {
+            Prop("videoUri") { view: GuardedPlayerView, uri: String ->
+                view.setVideoUri(uri)
+            }
+            Prop("remainingAllowanceMs") { view: GuardedPlayerView, ms: Double ->
+                view.armWatchdog(ms.toLong(), activeSessionId ?: "session")
+            }
+            Prop("playbackPositionMs") { view: GuardedPlayerView, pos: Double ->
+                view.setPlaybackPosition(pos.toLong())
+            }
+            Prop("isPaused") { view: GuardedPlayerView, paused: Boolean ->
+                view.setPaused(paused)
+            }
+            Events("onEnforcementPaused", "onPlaybackProgress", "onPlaybackEnded")
+        }
     }
 }
 
