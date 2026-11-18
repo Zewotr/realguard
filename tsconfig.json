@@ -3,7 +3,10 @@
   "compilerOptions": {
     "strict": true,
     "isolatedModules": true,
+    "rootDir": ".",
+    "ignoreDeprecations": "6.0",
     "baseUrl": ".",
+    "types": ["jest", "node"],
     "paths": {
       "@/*": ["./src/*"],
       "modules/*": ["./modules/*"]
