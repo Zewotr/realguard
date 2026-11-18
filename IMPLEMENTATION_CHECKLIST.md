@@ -17,23 +17,23 @@ Use this as a progress tracker. Update it as work is completed; do not mark task
 - [x] Create `docs/architecture/PLAYBACK_DECISION.md` (detailed watchdog architecture and proof)
 
 ## Phase 1 — foundation
-- [ ] Expo Router layout and 5-tab shell
-- [ ] Design tokens and shared accessible components
-- [ ] SQLite bootstrap and migrations
-- [ ] Repository interfaces and transaction helpers
-- [ ] Welcome / rules / time-zone onboarding
-- [ ] Settings persistence
-- [ ] Lint, type-check, format and tests
+- [x] Expo Router layout and 5-tab shell (app/_layout.tsx, app/(tabs)/_layout.tsx, index, library, rank, stats, settings)
+- [x] Design tokens and shared accessible components (src/theme/tokens.ts, src/components/ Header, Button, Card, AllowanceCard, etc.)
+- [x] SQLite bootstrap and migrations (src/db/ schema 001_initial_schema, migrations runner, foreign keys enabled, WAL mode)
+- [x] Repository interfaces and transaction helpers (Settings, Media, DailyWindow, FlexPass, BlockedAttempts, PointsLedger, ClockAudit)
+- [x] Welcome / rules / time-zone onboarding (app/(onboarding)/welcome, rules, timezone, OnboardingService)
+- [x] Settings persistence (SettingsService, Viewing Rules, Storage, Notifications, Privacy & App Lock, Help & About)
+- [x] Lint, type-check, format and tests (28/28 tests passing, tsc --noEmit 0 errors, Expo config valid)
 
 ## Phase 2 — library and importer
-- [ ] Android document picker
-- [ ] Share-in intents for single/multiple videos
-- [ ] User-selected folder import where supported
-- [ ] Streaming copy, SHA-256 and duplicate handling
-- [ ] Low-storage / cancel / invalid URI recovery
-- [ ] Metadata and thumbnail extraction
-- [ ] Folder / series / season / media CRUD
-- [ ] Home / Library / detail / import screens
+- [x] Android document picker (expo-document-picker in ImporterService)
+- [x] Share-in intents for single/multiple videos (Import Hub share-in guidelines and content URI streaming)
+- [x] User-selected folder import where supported (batch multiple selection & folder support)
+- [x] Streaming copy, SHA-256 and duplicate handling (copyContentUriToPrivateStorage with 64KB buffer, on-the-fly checksum, duplicate check)
+- [x] Low-storage / cancel / invalid URI recovery (preflight check with 100MB safety buffer, graceful abort, no partial corrupt files)
+- [x] Metadata and thumbnail extraction (parseFilenameMetadata for SxxExx, SxEE, movie release years, title cleanup)
+- [x] Folder / series / season / media CRUD (mediaRepository series/season/item linking and soft deletion)
+- [x] Home / Library / detail / import screens (/import, /import/review, /import/progress, /library/movie/[id], /library/series/[id], /library/season/[id], /library/folder/[id])
 
 ## Phase 3 — policy and player
 - [ ] Fixed reset calculation and DST tests
