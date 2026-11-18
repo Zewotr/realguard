@@ -26,11 +26,12 @@ export async function copyContentUriToPrivateStorage(
     return await NativeImporterModule.copyToPrivateStorage(contentUri, destinationFilename);
   }
   // Fallback for non-Android / development simulation
+  const dummyHex = (destinationFilename + '0000000000000000000000000000000000000000000000000000000000000000')
+    .slice(0, 64);
   return {
     relativePath: `media/${destinationFilename}`,
     byteSize: 1024 * 1024,
-    // 64-character hex string representing SHA-256
-    sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    sha256: dummyHex,
     mimeType: 'video/mp4',
   };
 }
