@@ -59,3 +59,5 @@ A JavaScript timer is not sufficient as the hard-stop mechanism. The native Andr
 7. Report changed files, commands run, results, remaining risks and next task.
 
 Do not ask the user to repeat decisions already fixed in PRD/SRS. When implementation details remain open, verify current official docs and package compatibility, choose the simplest safe option, and document the decision.
+
+For new bug fixes don't create new file use existing file unless it is neccessary
