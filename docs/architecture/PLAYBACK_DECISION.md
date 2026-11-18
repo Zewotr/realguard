@@ -41,16 +41,17 @@ We evaluated two architectural paths for Android:
   }
   ```
 
-### Selected Strategy: Unified Native Watchdog Architecture
-Both paths share the identical underlying requirement: **Native-level execution of `player.pause()` triggered by kernel monotonic time (`SystemClock.elapsedRealtime()`).**
+### Selected Strategy: Unified Native Watchdog & Custom Media3 Guarded View
+Both paths share the underlying requirement: **Native-level execution of `player.pause()` triggered by kernel monotonic time (`SystemClock.elapsedRealtime()`).**
 
-We implement `reelguard-playback` as an Expo native module that provides:
-1. Native watchdog scheduling on the Android main looper (`android.os.Handler(Looper.getMainLooper())`).
-2. Native player lifecycle listeners that monitor `isPlaying` transitions.
-3. Monotonic deadline tracking:
+Following the successful JS-stall proof in Phase 0, we adopt **Option B: Custom Media3 Native View (`GuardedPlayerView`)** as the primary playback view (`Safe Guard View`).
+1. Dedicated Kotlin view controller wrapping AndroidX Media3 `ExoPlayer` and `PlayerView`.
+2. Native watchdog scheduling on the Android main looper (`android.os.Handler(Looper.getMainLooper())`).
+3. Native player lifecycle listeners that monitor `isPlaying` transitions.
+4. Monotonic deadline tracking:
    $$\text{deadlineRealtimeMs} = \text{SystemClock.elapsedRealtime}() + \text{remainingAllowanceMs}$$
-4. Direct native pause invocation without crossing the JS bridge.
-5. Post-pause event dispatch to update the UI once the JS thread unblocks.
+5. Direct native pause invocation without crossing the JS bridge.
+6. Post-pause event dispatch to update the UI once the JS thread unblocks.
 
 ---
 
