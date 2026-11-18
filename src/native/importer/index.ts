@@ -62,3 +62,6 @@ export async function importMediaToPrivateStorage(
     importedAtUtcMs: Date.now(),
   };
 }
+
+export { copyContentUriToPrivateStorage, getAvailableStorageBytes } from 'modules/reelguard-importer';
+export * from './types';
