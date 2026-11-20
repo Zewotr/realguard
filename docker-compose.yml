@@ -1,0 +1,21 @@
+# ==============================================================================
+# ReelGuard Docker Compose Configuration
+# Pre-bundle container verification & service orchestration (< 30 MB)
+# ==============================================================================
+
+services:
+  reelguard-prebundle:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: prebundle
+    image: reelguard:prebundle
+    container_name: reelguard-prebundle
+    restart: "no"
+    environment:
+      - APP_ENV=prebundle
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    command: ["info"]
+
