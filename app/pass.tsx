@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, ConfirmModal, Header, StatusChip } from '../src/components';
 import { getDatabase } from '../src/db/database';
-import { FlexPassRepository } from '../src/repositories/flexPassRepository';
-import { SettingsRepository } from '../src/repositories/settingsRepository';
+import { FlexPassService } from '../src/features/flexpass/flexPassService';
+import { fetchClockSnapshot } from '../src/native/clock';
 import { FlexPass } from '../src/repositories/types';
 import { colors, radius, spacing, typography } from '../src/theme';
 
@@ -17,29 +17,19 @@ export default function FlexPassScreen() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const now = new Date();
-  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-
   useEffect(() => {
     let isMounted = true;
     async function loadPass() {
       try {
         const db = await getDatabase();
-        const settingsRepo = new SettingsRepository(db);
-        const passRepo = new FlexPassRepository(db);
-
-        const settings = await settingsRepo.getSettings();
-        if (settings && isMounted) {
-          setTimeZoneId(settings.time_zone_id);
-        }
-
-        const nowMs = Date.now();
-        const active = await passRepo.getActivePass(nowMs);
-        const monthPass = await passRepo.getPassByMonthKey(currentMonthKey);
+        const service = new FlexPassService(db);
+        const clock = fetchClockSnapshot();
+        const status = await service.getStatus(clock);
 
         if (isMounted) {
-          setActivePass(active);
-          setCurrentMonthPass(monthPass);
+          setActivePass(status.activePass);
+          setCurrentMonthPass(status.currentMonthPass);
+          setTimeZoneId(clock.timeZoneId || 'UTC');
         }
       } catch (err) {
         console.error('Failed to load Flex Pass:', err);
@@ -49,28 +39,23 @@ export default function FlexPassScreen() {
     return () => {
       isMounted = false;
     };
-  }, [currentMonthKey]);
+  }, []);
 
   const handleActivate = async () => {
     setShowConfirm(false);
     setLoading(true);
     try {
       const db = await getDatabase();
-      const passRepo = new FlexPassRepository(db);
-      const nowMs = Date.now();
-      const expiresMs = nowMs + 24 * 60 * 60 * 1000;
+      const service = new FlexPassService(db);
+      const clock = fetchClockSnapshot();
+      const result = await service.activateFlexPass(clock);
 
-      const created = await passRepo.createPass({
-        id: `pass_${currentMonthKey}`,
-        month_key: currentMonthKey,
-        time_zone_id: timeZoneId,
-        activated_at_utc_ms: nowMs,
-        expires_at_utc_ms: expiresMs,
-        status: 'active',
-      });
-
-      setActivePass(created);
-      setCurrentMonthPass(created);
+      if (result.success) {
+        setActivePass(result.pass);
+        setCurrentMonthPass(result.pass);
+      } else {
+        Alert.alert('Unable to Activate', result.message);
+      }
     } catch (err) {
       console.error('Failed to activate pass:', err);
     } finally {
