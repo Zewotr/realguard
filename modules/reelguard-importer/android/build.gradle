@@ -1,24 +1,19 @@
 apply plugin: 'com.android.library'
-apply plugin: 'kotlin-android'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'com.reelguard.importer'
+version = '1.0.0'
 
 android {
-    namespace 'com.reelguard.importer'
-    compileSdkVersion 35
-
-    defaultConfig {
-        minSdkVersion 24
-        targetSdkVersion 35
-        versionCode 1
-        versionName "1.0.0"
-    }
-
-    lintOptions {
-        abortOnError false
-    }
+  namespace 'com.reelguard.importer'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  lintOptions {
+    abortOnError false
+  }
 }
 
 dependencies {
-    implementation project(':expo-modules-core')
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
 }
-
