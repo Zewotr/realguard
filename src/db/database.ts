@@ -7,6 +7,45 @@ let initPromise: Promise<IDatabase> | null = null;
 
 export const DB_NAME = 'reelguard.db';
 
+class SQLiteDatabaseAdapter implements IDatabase {
+  private inTransaction = false;
+
+  constructor(private rawDb: SQLite.SQLiteDatabase) {}
+
+  async runAsync(sql: string, ...params: any[]): Promise<SQLite.SQLiteRunResult> {
+    return this.rawDb.runAsync(sql, ...params);
+  }
+
+  async getAllAsync<T>(sql: string, ...params: any[]): Promise<T[]> {
+    return this.rawDb.getAllAsync<T>(sql, ...params);
+  }
+
+  async getFirstAsync<T>(sql: string, ...params: any[]): Promise<T | null> {
+    return this.rawDb.getFirstAsync<T>(sql, ...params);
+  }
+
+  async execAsync(sql: string): Promise<void> {
+    return this.rawDb.execAsync(sql);
+  }
+
+  async withTransactionAsync<T>(action: () => Promise<T>): Promise<T> {
+    if (this.inTransaction) {
+      return await action();
+    }
+
+    this.inTransaction = true;
+    let result!: T;
+    try {
+      await this.rawDb.withTransactionAsync(async () => {
+        result = await action();
+      });
+      return result;
+    } finally {
+      this.inTransaction = false;
+    }
+  }
+}
+
 export async function getDatabase(): Promise<IDatabase> {
   if (dbInstance) {
     return dbInstance;
@@ -18,15 +57,17 @@ export async function getDatabase(): Promise<IDatabase> {
 
   initPromise = (async () => {
     try {
-      const db = await SQLite.openDatabaseAsync(DB_NAME);
+      const rawDb = await SQLite.openDatabaseAsync(DB_NAME);
       // SQLite PRAGMAs: enforce foreign keys and write-ahead log for crash safety
-      await db.execAsync('PRAGMA foreign_keys = ON;');
-      await db.execAsync('PRAGMA journal_mode = WAL;');
+      await rawDb.execAsync('PRAGMA foreign_keys = ON;');
+      await rawDb.execAsync('PRAGMA journal_mode = WAL;');
+
+      const adapter = new SQLiteDatabaseAdapter(rawDb);
 
       // Run pending migrations
-      await runMigrations(db as unknown as IDatabase);
+      await runMigrations(adapter);
 
-      dbInstance = db as unknown as IDatabase;
+      dbInstance = adapter;
       return dbInstance;
     } catch (error) {
       initPromise = null;
