@@ -6,6 +6,7 @@ export * from './EmptyState';
 export * from './Header';
 export * from './MediaPoster';
 export * from './MediaRow';
+export * from './PlaybackLockView';
 export * from './ProgressBar';
 export * from './SettingRow';
 export * from './StatBox';
