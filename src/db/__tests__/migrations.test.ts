@@ -42,5 +42,15 @@ describe('Database Migrations', () => {
 
     await expect(runMigrations(errorDb)).rejects.toThrow('Disk full during migration');
   });
+
+  it('supports re-entrant nested transactions without error', async () => {
+    let innerRan = false;
+    await db.withTransactionAsync(async () => {
+      await db.withTransactionAsync(async () => {
+        innerRan = true;
+      });
+    });
+    expect(innerRan).toBe(true);
+  });
 });
 
