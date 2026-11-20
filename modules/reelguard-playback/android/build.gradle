@@ -1,26 +1,22 @@
 apply plugin: 'com.android.library'
-apply plugin: 'kotlin-android'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'com.reelguard.playback'
+version = '1.0.0'
 
 android {
-    namespace 'com.reelguard.playback'
-    compileSdkVersion 35
-
-    defaultConfig {
-        minSdkVersion 24
-        targetSdkVersion 35
-        versionCode 1
-        versionName "1.0.0"
-    }
-
-    lintOptions {
-        abortOnError false
-    }
+  namespace 'com.reelguard.playback'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  lintOptions {
+    abortOnError false
+  }
 }
 
 dependencies {
-    implementation project(':expo-modules-core')
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
-    implementation "androidx.media3:media3-exoplayer:1.5.1"
-    implementation "androidx.media3:media3-ui:1.5.1"
+  def androidxMedia3Version = "1.9.1"
+  implementation "androidx.media3:media3-exoplayer:${androidxMedia3Version}"
+  implementation "androidx.media3:media3-ui:${androidxMedia3Version}"
 }
-
