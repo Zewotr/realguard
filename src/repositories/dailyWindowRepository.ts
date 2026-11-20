@@ -25,6 +25,20 @@ export class DailyWindowRepository {
     );
   }
 
+  async getAllWindows(limit: number = 100): Promise<DailyWindow[]> {
+    return this.db.getAllAsync<DailyWindow>(
+      'SELECT * FROM daily_windows ORDER BY window_start_utc_ms DESC LIMIT ?;',
+      limit
+    );
+  }
+
+  async getClosedWindows(limit: number = 100): Promise<DailyWindow[]> {
+    return this.db.getAllAsync<DailyWindow>(
+      "SELECT * FROM daily_windows WHERE status IN ('closed', 'planned_exception', 'clock_review') ORDER BY window_start_utc_ms DESC LIMIT ?;",
+      limit
+    );
+  }
+
   async createWindow(window: Omit<DailyWindow, 'created_at_utc_ms' | 'updated_at_utc_ms'>): Promise<DailyWindow> {
     const now = Date.now();
     const created: DailyWindow = {
