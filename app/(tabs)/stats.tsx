@@ -1,9 +1,10 @@
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, Header, StatBox } from '../../src/components';
 import { getDatabase } from '../../src/db/database';
+import { DisciplineService } from '../../src/features/discipline/disciplineService';
 import { BlockedAttemptsRepository } from '../../src/repositories/blockedAttemptsRepository';
 import { DailyWindowRepository } from '../../src/repositories/dailyWindowRepository';
 import { FlexPassRepository } from '../../src/repositories/flexPassRepository';
@@ -14,36 +15,44 @@ export default function StatsScreen() {
   const [blockedCount, setBlockedCount] = useState(0);
   const [passCount, setPassCount] = useState(0);
   const [usedMinutes, setUsedMinutes] = useState(0);
+  const [streakDays, setStreakDays] = useState(0);
+  const [compliantDays, setCompliantDays] = useState(0);
 
-  useEffect(() => {
-    let isMounted = true;
-    async function loadStats() {
-      try {
-        const db = await getDatabase();
-        const blockedRepo = new BlockedAttemptsRepository(db);
-        const passRepo = new FlexPassRepository(db);
-        const windowRepo = new DailyWindowRepository(db);
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      async function loadStats() {
+        try {
+          const db = await getDatabase();
+          const blockedRepo = new BlockedAttemptsRepository(db);
+          const passRepo = new FlexPassRepository(db);
+          const windowRepo = new DailyWindowRepository(db);
+          const disciplineService = new DisciplineService(db);
 
-        const count = await blockedRepo.getBlockedAttemptsCount();
-        const passes = await passRepo.getAllPasses();
-        const latestWindow = await windowRepo.getLatestWindow();
+          const count = await blockedRepo.getBlockedAttemptsCount();
+          const passes = await passRepo.getAllPasses();
+          const latestWindow = await windowRepo.getLatestWindow();
+          const discipline = await disciplineService.getDisciplineSummary();
 
-        if (isMounted) {
-          setBlockedCount(count);
-          setPassCount(passes.length);
-          if (latestWindow) {
-            setUsedMinutes(Math.floor(latestWindow.used_playback_ms / 60000));
+          if (isMounted) {
+            setBlockedCount(count);
+            setPassCount(passes.length);
+            setStreakDays(discipline.currentStreakDays);
+            setCompliantDays(discipline.totalCompliantDays);
+            if (latestWindow) {
+              setUsedMinutes(Math.floor(latestWindow.used_playback_ms / 60000));
+            }
           }
+        } catch (err) {
+          console.error('Failed to load stats:', err);
         }
-      } catch (err) {
-        console.error('Failed to load stats:', err);
       }
-    }
-    loadStats();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+      loadStats();
+      return () => {
+        isMounted = false;
+      };
+    }, [])
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -67,11 +76,28 @@ export default function StatsScreen() {
             subValue="of 80m allowed"
           />
           <StatBox
+            icon="✓"
+            iconColor={colors.greenDark}
+            label="Consistency"
+            value={`${streakDays}d`}
+            subValue="Current streak"
+          />
+        </View>
+
+        <View style={styles.statsGrid}>
+          <StatBox
             icon="✦"
             iconColor={colors.amberDark}
             label="Flex Passes"
             value={passCount}
             subValue="Total activated"
+          />
+          <StatBox
+            icon="📅"
+            iconColor={colors.blue}
+            label="Compliant Days"
+            value={compliantDays}
+            subValue="Completed windows"
           />
         </View>
 
