@@ -7,15 +7,60 @@ export type NativeImportResult = {
   mimeType: string;
 };
 
+export type ScannedVideoFile = {
+  uri: string;
+  name: string;
+  size: number;
+  mimeType: string;
+};
+
 let NativeImporterModule: {
   copyToPrivateStorage(contentUri: string, destinationFilename: string): Promise<NativeImportResult>;
   getAvailableStorageBytes(): number;
+  takePersistablePermission(uri: string): boolean;
+  scanFolderForVideos(folderPathOrUri: string): Promise<ScannedVideoFile[]>;
+  deleteFileOrUri(uriOrPath: string): boolean;
 } | null = null;
 
 try {
   NativeImporterModule = requireNativeModule('ReelGuardImporter');
 } catch {
   NativeImporterModule = null;
+}
+
+export function takePersistablePermission(uri: string): boolean {
+  if (NativeImporterModule?.takePersistablePermission) {
+    return NativeImporterModule.takePersistablePermission(uri);
+  }
+  return true;
+}
+
+export async function scanFolderForVideos(folderPathOrUri: string): Promise<ScannedVideoFile[]> {
+  if (NativeImporterModule?.scanFolderForVideos) {
+    return await NativeImporterModule.scanFolderForVideos(folderPathOrUri);
+  }
+  // Simulated fallback for test and non-Android environments
+  return [
+    {
+      uri: `${folderPathOrUri}/sample_video_1.mp4`,
+      name: 'sample_video_1.mp4',
+      size: 50 * 1024 * 1024,
+      mimeType: 'video/mp4',
+    },
+    {
+      uri: `${folderPathOrUri}/sample_video_2.mp4`,
+      name: 'sample_video_2.mp4',
+      size: 75 * 1024 * 1024,
+      mimeType: 'video/mp4',
+    },
+  ];
+}
+
+export function deleteFileOrUri(uriOrPath: string): boolean {
+  if (NativeImporterModule?.deleteFileOrUri) {
+    return NativeImporterModule.deleteFileOrUri(uriOrPath);
+  }
+  return true;
 }
 
 export async function copyContentUriToPrivateStorage(
