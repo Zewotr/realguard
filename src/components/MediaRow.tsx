@@ -21,6 +21,8 @@ export interface MediaRowProps {
   isTodaySelected?: boolean;
   artworkUri?: string;
   actionLabel?: string;
+  tag?: 'next' | 'watched' | 'waiting' | string;
+  isLocked?: boolean;
   onPressAction?: () => void;
   onPressRow?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -35,6 +37,8 @@ export const MediaRow: React.FC<MediaRowProps> = ({
   isTodaySelected = false,
   artworkUri,
   actionLabel = 'Open',
+  tag,
+  isLocked = false,
   onPressAction,
   onPressRow,
   style,
@@ -46,6 +50,23 @@ export const MediaRow: React.FC<MediaRowProps> = ({
     .filter(Boolean)
     .join(' · ');
 
+  // Determine tag chip details
+  let tagLabel = isTodaySelected ? 'Today’s selected title' : 'In your library';
+  let tagVariant: 'green' | 'amber' | 'blue' | 'neutral' = isTodaySelected ? 'amber' : 'green';
+
+  if (tag === 'watched') {
+    tagLabel = 'WATCHED';
+    tagVariant = 'neutral';
+  } else if (tag === 'next') {
+    tagLabel = 'NEXT';
+    tagVariant = 'green';
+  } else if (tag === 'waiting') {
+    tagLabel = 'WAITING';
+    tagVariant = 'amber';
+  } else if (tag) {
+    tagLabel = tag.toUpperCase();
+  }
+
   return (
     <Pressable
       onPress={onPressRow}
@@ -56,7 +77,7 @@ export const MediaRow: React.FC<MediaRowProps> = ({
         style,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${kind}`}
+      accessibilityLabel={`${title}, ${kind}${isLocked ? ', locked' : ''}`}
     >
       <MediaPoster
         title={title}
@@ -73,13 +94,15 @@ export const MediaRow: React.FC<MediaRowProps> = ({
           {metaText}
         </Text>
         <View style={styles.statusRow}>
-          <StatusChip
-            label={isTodaySelected ? 'Today’s selected title' : 'In your library'}
-            variant={isTodaySelected ? 'amber' : 'green'}
-          />
+          <StatusChip label={tagLabel} variant={tagVariant} />
         </View>
       </View>
-      {onPressAction ? (
+
+      {isLocked ? (
+        <View style={styles.lockBox} accessibilityLabel="Episode locked for today">
+          <Text style={styles.lockIcon}>🔒</Text>
+        </View>
+      ) : onPressAction ? (
         <Button
           title={actionLabel}
           onPress={onPressAction}
@@ -127,6 +150,19 @@ const styles = StyleSheet.create({
   },
   statusRow: {
     marginTop: spacing.xs,
+  },
+  lockBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    backgroundColor: colors.canvas,
+    borderWidth: 1,
+    borderColor: colors.lineDark,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  lockIcon: {
+    fontSize: 16,
   },
 });
 
