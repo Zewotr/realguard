@@ -10,7 +10,11 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "docker:build": "docker build -t reelguard:prebundle .",
+    "docker:run": "docker run --rm -it reelguard:prebundle",
+    "docker:size": "docker run --rm reelguard:prebundle size",
+    "docker:verify": "docker run --rm reelguard:prebundle verify"
   },
   "dependencies": {
     "expo": "~58.0.26",
@@ -36,7 +40,6 @@
     "@types/react": "^19.1.1",
     "babel-preset-expo": "~58.0.26",
     "jest": "~30.5.2",
-    "react-refresh": "~0.14.2",
     "ts-jest": "^29.2.5",
     "typescript": "~6.0.3"
   },
