@@ -166,19 +166,10 @@ export default function MovieDetailScreen() {
                 : 'Start Today’s Watch'
             }
             onPress={() => {
-              if (isEligibleToPlay) {
-                Alert.alert(
-                  'Guarded Player',
-                  `Starting playback for "${movie.title}". Watchdog enforcement is armed.`
-                );
-              } else {
-                Alert.alert(
-                  'Daily Limit Reached',
-                  isDifferentItemConsumed
-                    ? 'Another title has already been started for today’s window.'
-                    : 'Your 80-minute daily allowance is exhausted.'
-                );
-              }
+              router.push({
+                pathname: '/player/[mediaId]',
+                params: { mediaId: movie.id },
+              });
             }}
             variant="primary"
             size="large"
