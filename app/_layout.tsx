@@ -63,6 +63,7 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerShown: false,
+          presentation: 'card',
           contentStyle: { backgroundColor: colors.canvas },
         }}
       >
@@ -79,11 +80,11 @@ export default function RootLayout() {
         />
         <Stack.Screen
           name="import/review"
-          options={{ headerShown: false }}
+          options={{ presentation: 'modal', headerShown: false }}
         />
         <Stack.Screen
           name="import/progress"
-          options={{ headerShown: false }}
+          options={{ presentation: 'modal', headerShown: false }}
         />
         <Stack.Screen
           name="library/movie/[id]"
