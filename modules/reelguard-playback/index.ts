@@ -100,6 +100,20 @@ export const PlaybackWatchdog = {
     return true;
   },
 
+  toggleScreenOrientation(): boolean {
+    if (NativePlaybackModule?.toggleScreenOrientation) {
+      return NativePlaybackModule.toggleScreenOrientation();
+    }
+    return false;
+  },
+
+  setScreenOrientation(isLandscape: boolean): boolean {
+    if (NativePlaybackModule?.setScreenOrientation) {
+      return NativePlaybackModule.setScreenOrientation(isLandscape);
+    }
+    return true;
+  },
+
   addEnforcementListener(listener: (event: EnforcementPausedEvent) => void) {
     if (playbackEmitter) {
       return playbackEmitter.addListener('onEnforcementPaused', listener);
@@ -113,6 +127,8 @@ export interface GuardedPlayerViewProps {
   remainingAllowanceMs: number;
   playbackPositionMs?: number;
   isPaused?: boolean;
+  playbackSpeed?: number;
+  captionsEnabled?: boolean;
   onEnforcementPaused?: (event: { nativeEvent: EnforcementPausedEvent }) => void;
   onPlaybackProgress?: (event: { nativeEvent: { positionMs: number; durationMs: number; elapsedActiveMs: number } }) => void;
   onPlaybackEnded?: () => void;
@@ -120,11 +136,13 @@ export interface GuardedPlayerViewProps {
 }
 
 let NativeGuardedPlayerView: React.ComponentType<GuardedPlayerViewProps> | null = null;
-try {
-  const { requireNativeViewManager } = require('expo-modules-core');
-  NativeGuardedPlayerView = requireNativeViewManager('ReelGuardPlayback');
-} catch {
-  NativeGuardedPlayerView = null;
+if (NativePlaybackModule) {
+  try {
+    const { requireNativeViewManager } = require('expo-modules-core');
+    NativeGuardedPlayerView = requireNativeViewManager('ReelGuardPlayback');
+  } catch {
+    NativeGuardedPlayerView = null;
+  }
 }
 
 export const GuardedPlayerView: React.FC<GuardedPlayerViewProps> = (props) => {
