@@ -2,6 +2,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import {
   copyContentUriToPrivateStorage,
   getAvailableStorageBytes,
+  scanFolderForVideos,
+  takePersistablePermission,
 } from '../../native/importer';
 import { MediaRepository } from '../../repositories/mediaRepository';
 import { MediaItem } from '../../repositories/types';
@@ -70,6 +72,24 @@ export class ImporterService {
   }
 
   /**
+   * Scans a directory path or SAF folder tree URI for video files.
+   */
+  async scanFolder(folderPathOrUri: string): Promise<PickedMediaFile[]> {
+    try {
+      const files = await scanFolderForVideos(folderPathOrUri);
+      return files.map((f) => ({
+        uri: f.uri,
+        name: f.name,
+        size: f.size || 0,
+        mimeType: f.mimeType || 'video/mp4',
+      }));
+    } catch (err) {
+      console.error('Failed to scan folder:', err);
+      return [];
+    }
+  }
+
+  /**
    * Preflights selected files: parses metadata, detects duplicates, checks disk capacity.
    */
   async preflightSelectedFiles(files: PickedMediaFile[]): Promise<PreflightResult> {
@@ -98,7 +118,7 @@ export class ImporterService {
       };
     });
 
-    // 100 MB safety buffer per SRS
+    // 100 MB safety buffer per SRS Section 4.1
     const safetyBufferBytes = 100 * 1024 * 1024;
     const hasEnoughStorage = availableBytes >= totalBytes + safetyBufferBytes;
 
@@ -111,12 +131,14 @@ export class ImporterService {
   }
 
   /**
-   * Executes the streaming import of selected items into app-private storage.
+   * Executes the import of selected items into the library by referencing their file path
+   * (or streaming copy if requested), optimizing phone storage space without duplicating megabytes.
    */
   async executeImport(
     items: ReviewMediaItem[],
     onProgress?: (progress: ImportProgress) => void,
-    isCancelled?: () => boolean
+    isCancelled?: () => boolean,
+    options?: { folderId?: string | null; copyToPrivateStorage?: boolean }
   ): Promise<{ importedCount: number; failedCount: number }> {
     const activeItems = items.filter((item) => item.included);
     let importedCount = 0;
@@ -144,23 +166,38 @@ export class ImporterService {
 
       try {
         const ext = file.name.split('.').pop() || 'mp4';
-        const destinationFilename = `media_${Date.now()}_${i}.${ext}`;
+        let storageKey = file.uri;
+        let finalByteSize = file.size;
+        let finalSha256 = `sha_${file.name.replace(/[^a-zA-Z0-9]/g, '_')}_${file.size}`;
+        let finalMime = file.mimeType || 'video/mp4';
 
-        // 1. Native 64KB streaming copy with on-the-fly SHA-256
-        const copyResult = await copyContentUriToPrivateStorage(
-          file.uri,
-          destinationFilename
-        );
+        if (options?.copyToPrivateStorage) {
+          // Legacy/explicit copy if requested
+          const destinationFilename = `media_${Date.now()}_${i}.${ext}`;
+          const copyResult = await copyContentUriToPrivateStorage(
+            file.uri,
+            destinationFilename
+          );
+          storageKey = copyResult.relativePath;
+          finalByteSize = copyResult.byteSize;
+          finalSha256 = copyResult.sha256;
+          finalMime = copyResult.mimeType || file.mimeType;
+        } else {
+          // Zero-copy path referencing: retain permission if content URI
+          if (file.uri.startsWith('content://')) {
+            takePersistablePermission(file.uri);
+          }
+        }
 
-        // 2. Duplicate checksum verification
+        // Duplicate verification
         const existingChecksums = await this.mediaRepo.getMediaItems();
-        const duplicateSha = existingChecksums.find((it) => it.sha256 === copyResult.sha256);
+        const duplicateSha = existingChecksums.find((it) => it.sha256 === finalSha256);
         if (duplicateSha) {
           failedCount++;
           continue;
         }
 
-        // 3. Link Series / Season if episode
+        // Link Series / Season if episode
         let seriesId: string | null = null;
         let seasonId: string | null = null;
 
@@ -196,7 +233,7 @@ export class ImporterService {
           seasonId = season.id;
         }
 
-        // 4. Create Media Item in SQLite
+        // Create Media Item in SQLite
         const itemId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
         await this.mediaRepo.createMediaItem({
           id: itemId,
@@ -205,13 +242,13 @@ export class ImporterService {
           series_id: seriesId,
           season_id: seasonId,
           episode_number: metadata.episodeNumber || null,
-          folder_id: null,
-          storage_key: copyResult.relativePath,
+          folder_id: options?.folderId || null,
+          storage_key: storageKey,
           source_filename: file.name,
-          mime_type: copyResult.mimeType || file.mimeType,
+          mime_type: finalMime,
           file_extension: ext,
-          file_size_bytes: copyResult.byteSize,
-          sha256: copyResult.sha256,
+          file_size_bytes: finalByteSize,
+          sha256: finalSha256,
           duration_ms: null, // Populated upon first playback probe
           artwork_storage_key: null,
           playback_position_ms: 0,
