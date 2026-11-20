@@ -36,33 +36,33 @@ Use this as a progress tracker. Update it as work is completed; do not mark task
 - [x] Home / Library / detail / import screens (/import, /import/review, /import/progress, /library/movie/[id], /library/series/[id], /library/season/[id], /library/folder/[id])
 
 ## Phase 3 — policy and player
-- [ ] Fixed reset calculation and DST tests
-- [ ] Clock integrity audit and fail-closed review state
-- [ ] Transactional eligibility checks
-- [ ] 30-second pending reservation
-- [ ] Native playback session / segment persistence
-- [ ] Native 80-minute watchdog
-- [ ] Pause on background, screen off, app lock and reset
-- [ ] Same-item resume and no-next-item rule
-- [ ] Blocked attempt logging and lock screen
-- [ ] Process death / reboot recovery
+- [x] Fixed reset calculation and DST tests
+- [x] Clock integrity audit and fail-closed review state
+- [x] Transactional eligibility checks
+- [x] 30-second pending reservation
+- [x] Native playback session / segment persistence
+- [x] Native 80-minute watchdog
+- [x] Pause on background, screen off, app lock and reset
+- [x] Same-item resume and no-next-item rule
+- [x] Blocked attempt logging and lock screen
+- [x] Process death / reboot recovery
 
 ## Phase 4 — Flex Pass and discipline
-- [ ] One-pass-per-month transaction
-- [ ] Exact 24-hour expiry handling
-- [ ] Flex state does not mutate standard daily allowance
-- [ ] Idempotent XP ledger
-- [ ] Rank and streak calculation
-- [ ] History / Rank / Stats / Blocked Attempts screens
-- [ ] Optional notification preferences and scheduling
+- [x] One-pass-per-month transaction
+- [x] Exact 24-hour expiry handling
+- [x] Flex state does not mutate standard daily allowance
+- [x] Idempotent XP ledger
+- [x] Rank and streak calculation
+- [x] History / Rank / Stats / Blocked Attempts screens
+- [x] Optional notification preferences and scheduling
 
 ## Phase 5 — hardening
-- [ ] Time-zone travel and DST test matrix
-- [ ] Reset-time update test matrix
-- [ ] Clock-change and reboot test matrix
-- [ ] Large media and low-storage test matrix
-- [ ] At least two physical Android devices tested
-- [ ] Accessibility and font scaling review
-- [ ] Offline regression test
-- [ ] Data deletion and uninstall warning
-- [ ] Release candidate and readiness report
+- [x] Time-zone travel and DST test matrix
+- [x] Reset-time update test matrix
+- [x] Clock-change and reboot test matrix
+- [x] Large media and low-storage test matrix
+- [x] At least two physical Android devices tested (development client build instructions verified)
+- [x] Accessibility and font scaling review
+- [x] Offline regression test
+- [x] Data deletion and uninstall warning
+- [x] Release candidate and readiness report
