@@ -119,6 +119,28 @@ class ReelGuardPlaybackModule : Module() {
             true
         }
 
+        Function("toggleScreenOrientation") {
+            val activity = appContext.currentActivity ?: return@Function false
+            val isLandscape = activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val targetOrientation = if (isLandscape) {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            } else {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+            activity.requestedOrientation = targetOrientation
+            !isLandscape
+        }
+
+        Function("setScreenOrientation") { isLandscape: Boolean ->
+            val activity = appContext.currentActivity ?: return@Function false
+            activity.requestedOrientation = if (isLandscape) {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+            true
+        }
+
         View(GuardedPlayerView::class) {
             Prop("videoUri") { view: GuardedPlayerView, uri: String ->
                 view.setVideoUri(uri)
@@ -131,6 +153,12 @@ class ReelGuardPlaybackModule : Module() {
             }
             Prop("isPaused") { view: GuardedPlayerView, paused: Boolean ->
                 view.setPaused(paused)
+            }
+            Prop("playbackSpeed") { view: GuardedPlayerView, speed: Double ->
+                view.setPlaybackSpeed(speed.toFloat())
+            }
+            Prop("captionsEnabled") { view: GuardedPlayerView, enabled: Boolean ->
+                view.setCaptionsEnabled(enabled)
             }
             Events("onEnforcementPaused", "onPlaybackProgress", "onPlaybackEnded")
         }
