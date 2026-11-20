@@ -1,0 +1,49 @@
+# ==============================================================================
+# ReelGuard .dockerignore
+# Excludes local tools, heavy caches, dependencies, and docs to keep build
+# context and image size strictly < 30 MB (actual target: ~8-10 MB).
+# ==============================================================================
+
+# Node dependencies and local node toolchain (661MB + 199MB)
+node_modules/
+.tools/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npmrc
+
+# Git version control files (5MB)
+.git/
+.gitignore
+
+# Expo / Metro caches and temporary files
+.expo/
+.expo-shared/
+
+# Android build directories and gradle caches
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.iml
+
+# Test coverage, snapshots and test output
+coverage/
+.nyc_output/
+*.log
+
+# Documentation, specifications and reference files
+docs/
+starter_files/
+PRD.md
+SRS_v1.0.md
+ReelGuard_Clickable_Prototype_v1.html
+IMPLEMENTATION_CHECKLIST.md
+AGENTS.md
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
