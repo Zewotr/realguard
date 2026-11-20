@@ -14,7 +14,7 @@ import { colors, radius, spacing, typography } from '../../src/theme';
 
 export default function ImportProgressScreen() {
   const router = useRouter();
-  const { pendingReviewItems, clearPendingItems } = useImportStore();
+  const { pendingReviewItems, clearPendingItems, targetFolderName } = useImportStore();
 
   const [progress, setProgress] = useState<ImportProgress>({
     currentFileIndex: 1,
@@ -39,12 +39,31 @@ export default function ImportProgressScreen() {
         const repo = new MediaRepository(db);
         const service = new ImporterService(repo);
 
+        let folderId: string | null = null;
+        if (targetFolderName) {
+          const existingFolders = await repo.getFolders();
+          let folder = existingFolders.find(
+            (f) => f.name.toLowerCase() === targetFolderName.toLowerCase()
+          );
+          if (!folder) {
+            folder = await repo.createFolder({
+              id: `folder_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+              name: targetFolderName,
+              parent_folder_id: null,
+              origin: 'imported',
+              sort_order: 0,
+            });
+          }
+          folderId = folder.id;
+        }
+
         const result = await service.executeImport(
           pendingReviewItems,
           (p) => {
             if (isMounted) setProgress(p);
           },
-          () => isCancelledRef.current
+          () => isCancelledRef.current,
+          { folderId }
         );
 
         if (isMounted) {
