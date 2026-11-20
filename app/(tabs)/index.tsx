@@ -160,7 +160,12 @@ export default function HomeScreen() {
               }
               isTodaySelected
               actionLabel="Resume"
-              onPressAction={() => router.push('/(tabs)/library')}
+              onPressAction={() =>
+                router.push({
+                  pathname: '/player/[mediaId]',
+                  params: { mediaId: consumedItem.id },
+                })
+              }
             />
           ) : (
             <Card variant="paper" style={styles.emptyPromptCard}>
