@@ -23,6 +23,7 @@ export default function SeasonDetailScreen() {
   const [season, setSeason] = useState<MediaSeason | null>(null);
   const [series, setSeries] = useState<MediaSeries | null>(null);
   const [episodes, setEpisodes] = useState<MediaItem[]>([]);
+  const [completedEpisodeIds, setCompletedEpisodeIds] = useState<Set<string>>(new Set());
   const [currentWindow, setCurrentWindow] = useState<DailyWindow | null>(null);
   const [isFlexActive, setIsFlexActive] = useState(false);
 
@@ -54,6 +55,12 @@ export default function SeasonDetailScreen() {
         const win = await winRepo.getLatestWindow();
         const activePass = await passRepo.getActivePass(Date.now());
 
+        // Check for completed playback sessions
+        const completedSessions = await db.getAllAsync<{ media_item_id: string }>(
+          'SELECT DISTINCT media_item_id FROM playback_sessions WHERE end_reason = "completed";'
+        );
+        const completedSet = new Set(completedSessions.map((s) => s.media_item_id));
+
         if (isMounted) {
           setSeason(foundSeason);
           setSeries(foundSeries);
@@ -61,6 +68,7 @@ export default function SeasonDetailScreen() {
           setEpisodes(
             episodeList.sort((a, b) => (a.episode_number || 0) - (b.episode_number || 0))
           );
+          setCompletedEpisodeIds(completedSet);
           setCurrentWindow(win);
           setIsFlexActive(activePass !== null);
         }
@@ -74,30 +82,63 @@ export default function SeasonDetailScreen() {
     };
   }, [id]);
 
-  const handlePlayEpisode = (episode: MediaItem) => {
-    const isTimeExhausted = currentWindow && currentWindow.used_playback_ms >= 4800000;
-    const isDifferentItemConsumed =
-      currentWindow &&
-      currentWindow.consumed_media_id !== null &&
-      currentWindow.consumed_media_id !== episode.id;
-
-    const isEligible =
-      isFlexActive ||
-      (!isTimeExhausted && (!isDifferentItemConsumed || !currentWindow?.consumed_media_id));
-
-    if (isEligible) {
-      Alert.alert(
-        'Guarded Player',
-        `Starting playback for "${episode.title}". Safe Guard View is armed with remaining daily allowance.`
-      );
-    } else {
-      Alert.alert(
-        'Daily Limit Active',
-        isDifferentItemConsumed
-          ? 'You have already watched a different title in today’s daily window. Resume that title or wait until next reset.'
-          : 'Your 80-minute daily allowance is exhausted.'
-      );
+  const isEpisodeWatched = (ep: MediaItem) => {
+    if (ep.deleted_at_utc_ms) return false;
+    if (completedEpisodeIds.has(ep.id)) return true;
+    if (ep.duration_ms && ep.duration_ms > 0 && ep.playback_position_ms >= ep.duration_ms * 0.9) {
+      return true;
     }
+    return false;
+  };
+
+  // Determine which episode is "that day's episode"
+  const consumedInSeason = episodes.find((e) => e.id === currentWindow?.consumed_media_id);
+  let nextEpisodeId: string | null = null;
+  if (consumedInSeason && !isEpisodeWatched(consumedInSeason)) {
+    nextEpisodeId = consumedInSeason.id;
+  } else {
+    const firstUnwatched = episodes.find((e) => !isEpisodeWatched(e));
+    nextEpisodeId = firstUnwatched ? firstUnwatched.id : null;
+  }
+
+  const isAnotherTitleConsumed =
+    currentWindow?.consumed_media_id != null &&
+    !episodes.some((e) => e.id === currentWindow?.consumed_media_id);
+  const isCapExhausted = (currentWindow?.used_playback_ms || 0) >= 4800000;
+
+  const handlePlayEpisode = (episode: MediaItem) => {
+    router.push({
+      pathname: '/player/[mediaId]',
+      params: { mediaId: episode.id },
+    });
+  };
+
+  const handlePressEpisode = (item: MediaItem, isLocked: boolean, tag: string) => {
+    if (isLocked) {
+      if (isCapExhausted) {
+        Alert.alert(
+          'Allowance Exhausted',
+          'Today’s 80-minute playback allowance has been used up. It resets at midnight, or you can activate a Flex Pass.'
+        );
+      } else if (isAnotherTitleConsumed) {
+        Alert.alert(
+          'Daily Limit Reached',
+          'Another title is already locked in for today. Under ReelGuard rules, you get 1 movie or 1 episode per day. Unlock with a Flex Pass or wait until tomorrow!'
+        );
+      } else if (tag === 'watched') {
+        Alert.alert(
+          'Already Watched',
+          'You already completed this episode. Today’s allowance is reserved for your next episode, or you can rewatch using a Flex Pass.'
+        );
+      } else {
+        Alert.alert(
+          'Episode Locked',
+          'This episode is waiting for tomorrow’s daily window. Complete today’s episode in sequence!'
+        );
+      }
+      return;
+    }
+    handlePlayEpisode(item);
   };
 
   return (
@@ -125,6 +166,34 @@ export default function SeasonDetailScreen() {
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => {
             const isTodayConsumed = currentWindow?.consumed_media_id === item.id;
+            const isWatched = isEpisodeWatched(item);
+            const isNext = item.id === nextEpisodeId;
+
+            let tag: 'next' | 'watched' | 'waiting' = 'waiting';
+            if (isWatched) {
+              tag = 'watched';
+            } else if (isNext) {
+              tag = 'next';
+            } else {
+              tag = 'waiting';
+            }
+
+            let isLocked = false;
+            if (!isFlexActive) {
+              if (isAnotherTitleConsumed || isCapExhausted) {
+                isLocked = true;
+              } else if (isNext) {
+                // "for that days episode automatically delete that lock symbol"
+                isLocked = false;
+              } else {
+                // All other episodes (subsequent or completed) locked for today
+                isLocked = true;
+              }
+            }
+
+            const actionLabel =
+              isTodayConsumed && item.playback_position_ms > 0 ? 'Resume' : 'Play';
+
             return (
               <MediaRow
                 id={item.id}
@@ -132,9 +201,11 @@ export default function SeasonDetailScreen() {
                 kind="episode"
                 subtitle={`Episode ${item.episode_number || '-'}`}
                 isTodaySelected={isTodayConsumed}
-                actionLabel={isTodayConsumed ? 'Resume' : 'Play'}
-                onPressAction={() => handlePlayEpisode(item)}
-                onPressRow={() => handlePlayEpisode(item)}
+                tag={tag}
+                isLocked={isLocked}
+                actionLabel={actionLabel}
+                onPressAction={() => handlePressEpisode(item, isLocked, tag)}
+                onPressRow={() => handlePressEpisode(item, isLocked, tag)}
               />
             );
           }}
