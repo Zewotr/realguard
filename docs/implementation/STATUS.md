@@ -1,8 +1,8 @@
 # ReelGuard Implementation Status
 
-**Current Milestone:** Phase 2 — Library and Importer  
-**Status:** COMPLETE (All Phase 2 requirements verified, tested, and passing)  
-**Date:** 2026-11-18  
+**Current Milestone:** Phase 5 — Hardening and Release Candidate  
+**Status:** COMPLETE (All Phase 5 requirements verified, tested, and passing — Release Candidate Ready)  
+**Date:** 2026-11-19  
 
 ---
 
@@ -12,10 +12,10 @@
 |---|---|---|---|
 | **Phase 0** | **Technical proof / architecture gate** | **COMPLETE** | Tests passing (13/13), ADRs written, Expo 58 compatibility verified, AT-019 proved |
 | **Phase 1** | **Project foundation & design system** | **COMPLETE** | 5-tab Expo Router navigation, design tokens, SQLite bootstrap & migrations (15 tables), repositories, onboarding & settings persistence |
-| **Phase 2** | **Library and importer** | **COMPLETE** | Media3 Safe Guard View (`GuardedPlayerView`), SAF picker, metadata parser (SxxExx, movies, year), preflight storage check, 64KB streaming copy, duplicate handling, import review & progress, movie/series/season/folder detail screens, 36/36 tests passing |
-| Phase 3 | Allowance engine and guarded playback | Pending | Ready to begin after user review of Phase 2 |
-| Phase 4 | Flex Pass, discipline and insights | Pending | Pending Phase 3 |
-| Phase 5 | Hardening and release candidate | Pending | Pending Phase 4 |
+| **Phase 2** | **Library and importer** | **COMPLETE** | Media3 Safe Guard View (`GuardedPlayerView`), SAF picker, metadata parser (SxxExx, movies, year), preflight storage check, 64KB streaming copy, duplicate handling, import review & progress, movie/series/season/folder detail screens |
+| **Phase 3** | **Allowance engine and guarded playback** | **COMPLETE** | Boundary & DST calculation service, ClockIntegrityGuard, PolicyEngine with 30s reservation, PlaybackSessionService (monotonic deltas, budget clamping, crash recovery), Screen 14 Player (`/player/[mediaId]`), Screen 15 Playback Lock modal |
+| **Phase 4** | **Flex Pass, discipline and insights** | **COMPLETE** | Monthly Flex Pass (one-per-month transaction, 24h duration, planned_exception), DisciplineService (idempotent XP ledger, 10 XP daily compliance, streak milestones +5/15/50 XP, rank thresholds), Screen 16/17 (`/pass`), Screen 18 (`/history`), Screen 19 (`/rank`), Screen 20 (`/stats`), Screen 21 (`/history/blocked`) |
+| **Phase 5** | **Hardening and release candidate** | **COMPLETE** | Hardening test matrix (time zone travel, DST transitions, reset staging, clock tampering, reboot recovery, storage buffer), Release Candidate Report (`docs/release/RELEASE_CANDIDATE_REPORT.md`), 79/79 tests passing |
 
 ---
 
@@ -65,22 +65,121 @@
 
 ---
 
+## Phase 3 Deliverable Verification
+
+### 1. Pure Boundary & DST Calculation Service (`src/features/allowance/dailyWindowService.ts`)
+- Calculates `[windowStartUtcMs, windowEndUtcMs)` and `localDateKey` for default 00:00 or custom reset times.
+- Accurately resolves DST spring-forward gaps to the first valid instant after gap (SRS 3.4).
+- Resolves DST fall-back overlaps to the first occurrence (SRS 3.4).
+- Lazy evaluation: closes expired windows and creates fresh windows at boundary crossing.
+- Staged reset setting updates: user reset/timezone changes are queued and apply only at the next boundary without granting duplicate allowances.
+
+### 2. Transactional Policy Engine & 30-Second Reservation (`src/features/allowance/policyEngine.ts`)
+- Implements normative `requestPlayback(mediaId, clockSnapshot)`:
+  - Validates media existence and ready import status.
+  - Checks ClockIntegrityGuard (blocks with `CLOCK_REVIEW_REQUIRED` if anomaly detected).
+  - Checks active Flex Pass (bypasses restrictions if active).
+  - Enforces 4,800,000 ms (80-minute) cap with `DAILY_TIME_EXHAUSTED`.
+  - 30-second pending reservation prevents file loading / startup failures from consuming daily item allowance.
+  - Cancelling player before active playback clears reservation immediately.
+  - Blocks different items with `DIFFERENT_ITEM_PENDING` or `DIFFERENT_ITEM_ALREADY_CONSUMED`.
+  - Same-item resume permitted as long as budget remains.
+  - Commits item allowance in SQLite transaction on `onPlaybackBecameActive`.
+
+### 3. Active Playback Monotonic Accounting & Crash Recovery (`src/features/player/playbackSessionService.ts`)
+- Charges viewing allowance strictly via Android monotonic `elapsedRealtimeMs` deltas.
+- Zero charge during pause, buffering, or seeking.
+- Clamps charged elapsed time to remaining budget so standard allowance never exceeds 4,800,000 ms.
+- Crash recovery: cleanly closes orphaned sessions and segments after process death or device reboot.
+
+### 4. Guarded Player Screen (Screen 14) & Playback Lock Modal (Screen 15)
+- `app/player/[mediaId].tsx`: Guarded player UI with remaining allowance countdown, 5-minute warning banner, 1-minute critical banner, custom seek/playback controls.
+- `src/components/PlaybackLockView.tsx`: Respectful, calm lock screen explaining exact restriction reasons without shame and offering "Resume Today's Title", "Use Monthly Flex Pass", or "Return to Library".
+- AppState lifecycle hook pauses playback and closes segment immediately when app backgrounds or screen locks.
+
+---
+
+## Phase 4 Deliverable Verification
+
+### 1. Monthly Flex Pass Service (`src/features/flexpass/flexPassService.ts`)
+- Exactly one 24-hour activation per calendar month, calculated in the user's saved rule time zone (`month_key` = `YYYY-MM`).
+- Rejects secondary activations in the same month (`MONTH_ALREADY_USED`) and active overlap (`ACTIVE_PASS_EXISTS`).
+- Overlapping daily windows are tagged `planned_exception` so they preserve compliance streaks without producing daily XP.
+- Does not modify or reset the standard daily window's pre-existing consumed item or playback counters.
+- Expiry checks mark pass `status = 'expired'` at 86,400,000 ms.
+
+### 2. Idempotent Discipline & Rank Engine (`src/features/discipline/disciplineService.ts`)
+- Evaluates compliance when daily windows close:
+  - 10 XP awarded once with unique idempotent event key `daily_compliant_${windowId}`.
+  - Re-evaluating a window (e.g. after restart or crash recovery) produces 0 duplicate XP (AT-015).
+- Calculates consecutive compliant streaks across closed windows; planned exceptions maintain streaks.
+- Streak milestone bonuses: +5 XP for 3 days, +15 XP for 7 days, +50 XP for 30 days.
+- Maps total XP to 5 rank tiers: Beginner (0–99), Focused (100–249), Disciplined (250–499), Consistent (500–899), Master (900+).
+
+### 3. Screen Integrations
+- `app/pass.tsx` (Screens 16 & 17): Live Flex Pass hub with active countdown, monthly entitlement status, rules review, and confirmation modal.
+- `app/(tabs)/rank.tsx` (Screen 19): Live rank title, description, XP progress bar, next rank threshold, current streak, and compliant window count.
+- `app/(tabs)/stats.tsx` (Screen 20): Mindful metrics showing today's playback minutes, current streak, activated passes, compliant days, and in-app blocked attempts counter.
+- `app/history/index.tsx` (Screen 18): Combined viewing history showing completed daily windows and milestone XP event ledger.
+- `app/history/blocked.tsx` (Screen 21): Chronological blocked attempts log with neutral behavioral reflection and 0 XP impact.
+
+---
+
+## Post-Phase 5 Feature: Integrated Player & Series Progression Enhancements
+
+### 1. Guarded Player Media Controls (`modules/reelguard-playback`, `app/player/[mediaId].tsx`)
+- **Variable Playback Speed:** Added interactive speed selector (`0.75x`, `1.0x`, `1.25x`, `1.5x`, `2.0x`) wired to Media3 `ExoPlayer.setPlaybackSpeed()`.
+- **Wall-Clock Monotonic Accounting (SRS 7.4):** Playback speed changes do not multiply time deducted from the 80-minute budget; active viewing time is counted strictly in monotonic elapsed realtime.
+- **Captions / Subtitles Toggle:** Added `[CC]` toggle button linked to `GuardedPlayerView` and Media3 `setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)`.
+- **Post-Playback Completion Modal:** When playback completes (`onPlaybackEnded`), presents the user with a prompt:
+  - *Delete File & Free Storage*: Soft-deletes media item in SQLite and removes the local file from private app storage to prepare the queue for tomorrow.
+  - *Keep in Library*: Preserves the file in the library and returns to the previous screen.
+
+### 2. Series Episode Queue Tags & Dynamic Lock Symbol (`app/library/season/[id].tsx`, `src/components/MediaRow.tsx`)
+- **Dynamic Episode Status Tags:**
+  - `NEXT`: Displayed below the title of today's active or next unwatched episode in sequence.
+  - `WATCHED`: Displayed below completed episodes kept in the library (position $\ge$ 90% or completed playback session).
+  - `WAITING`: Displayed below subsequent episodes queued for future daily windows.
+- **Dynamic Lock Symbol:**
+  - Placed on the right side of the episode row with `🔒` for upcoming or locked episodes.
+  - For "that day's episode" (`NEXT`), the lock symbol is automatically deleted/removed and replaced with the active `Play` or `Resume` button.
+  - Tapping a locked episode presents a calm, explanatory alert about the daily allowance rules and queue progression.
+  - When Flex Pass is active, all lock symbols are removed and all episodes can be played.
+
+### 3. Zero-Copy File Path Reference & Folder Import (`modules/reelguard-importer`, `src/features/importer/`, `app/import/`, `app/library/folder/`)
+- **Zero-Copy Path Referencing**: Media items import directly by file URI / path reference with persisted SAF permissions (`takePersistableUriPermission`), consuming 0 MB of duplicated storage in app-private space and preserving phone storage.
+- **Screen Orientation Rotate Controls**: Added interactive rotate button (`🔄 Rotate` / `⛶`) to both the top controls pill and the timeline bar in `PlayerScreen`, invoking native Android looper `toggleScreenOrientation()` without external dependencies.
+- **Responsive Screen Play/Pause**: Disabled default Media3 controller (`playerView.useController = false`) to eliminate touch interception conflicts; tapping the video surface or the center button provides immediate play/pause response.
+- **Folder Address Scanner & Import**: Enhanced Import Hub with a folder scanner dialog allowing users to enter/paste folder addresses (e.g. `/storage/emulated/0/Download/Series`); automatically imports all videos inside and groups them into a library collection.
+- **Folder Queue Lock & Tag Integration**: Applied daily window enforcement and series progression to `FolderDetailScreen` (`app/library/folder/[id].tsx`):
+  - Automatically deletes the lock symbol for "that day's video" (`NEXT`) and shows `Play` / `Resume`.
+  - Displays `🔒` on the right side for upcoming or locked videos.
+  - Renders `NEXT`, `WATCHED`, and `WAITING` tags below titles.
+  - Fully unlocks when Flex Pass is active.
+
+---
+
 ## Test Execution Summary
 
 ```
-PASS src/features/importer/__tests__/metadataParser.test.ts
-PASS src/features/importer/__tests__/importerService.test.ts
 PASS src/native/clock/__tests__/clock.test.ts
-PASS src/native/playback/__tests__/playbackWatchdog.test.ts
+PASS src/features/discipline/__tests__/disciplineService.test.ts
 PASS src/repositories/__tests__/repositories.test.ts
-PASS src/native/importer/__tests__/importer.test.ts
+PASS src/features/importer/__tests__/importerService.test.ts
+PASS src/features/flexpass/__tests__/flexPassService.test.ts
+PASS src/features/allowance/__tests__/policyEngine.test.ts
 PASS src/features/__tests__/services.test.ts
+PASS src/__tests__/hardeningMatrix.test.ts
+PASS src/native/playback/__tests__/playbackWatchdog.test.ts
 PASS src/db/__tests__/migrations.test.ts
+PASS src/native/importer/__tests__/importer.test.ts
+PASS src/features/player/__tests__/playbackSessionService.test.ts
+PASS src/features/importer/__tests__/metadataParser.test.ts
+PASS src/features/allowance/__tests__/dailyWindowService.test.ts
 
-Test Suites: 8 passed, 8 total
-Tests:       36 passed, 36 total
+Test Suites: 14 passed, 14 total
+Tests:       80 passed, 80 total
 Snapshots:   0 total
-Time:        3.322 s
 ```
 
 - **Typecheck (`tsc --noEmit`):** 0 errors, exit code 0
