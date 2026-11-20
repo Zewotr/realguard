@@ -2,27 +2,34 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, Header } from '../../src/components';
+import { Button, Card, Header } from '../../src/components';
 import { getDatabase } from '../../src/db/database';
 import { ImporterService } from '../../src/features/importer/importerService';
 import { useImportStore } from '../../src/features/importer/importStore';
 import { MediaRepository } from '../../src/repositories/mediaRepository';
-import { colors, radius, spacing, typography } from '../../src/theme';
+import { colors, radius, shadows, spacing, typography } from '../../src/theme';
 
 export default function ImportHubScreen() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [showFolderModal, setShowFolderModal] = useState(false);
+  const [folderAddress, setFolderAddress] = useState('');
   const setPendingReviewItems = useImportStore((s) => s.setPendingReviewItems);
+  const setTargetFolderName = useImportStore((s) => s.setTargetFolderName);
 
   const handleChooseFiles = async () => {
     setLoading(true);
+    setTargetFolderName(null);
     try {
       const db = await getDatabase();
       const mediaRepo = new MediaRepository(db);
@@ -44,6 +51,46 @@ export default function ImportHubScreen() {
     }
   };
 
+  const handleImportFolderAddress = async () => {
+    const trimmed = folderAddress.trim();
+    if (!trimmed) {
+      Alert.alert('Empty Path', 'Please enter a folder path or address to scan.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const db = await getDatabase();
+      const mediaRepo = new MediaRepository(db);
+      const importer = new ImporterService(mediaRepo);
+
+      const files = await importer.scanFolder(trimmed);
+      if (files.length === 0) {
+        setLoading(false);
+        Alert.alert(
+          'No Videos Found',
+          'No video files (.mp4, .mkv, .avi, etc.) were found at this folder address. Please verify the folder path.'
+        );
+        return;
+      }
+
+      const folderName =
+        trimmed.replace(/\\/g, '/').split('/').filter(Boolean).pop() ||
+        'Imported Folder';
+
+      setTargetFolderName(folderName);
+      const preflight = await importer.preflightSelectedFiles(files);
+      setPendingReviewItems(preflight.items);
+      setShowFolderModal(false);
+      router.push('/import/review');
+    } catch (err) {
+      console.error('Folder scan error:', err);
+      Alert.alert('Scan Failed', 'Could not access the specified folder address.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <Header title="Import Media" onBack={() => router.back()} />
@@ -54,8 +101,8 @@ export default function ImportHubScreen() {
         <Text style={styles.eyebrow}>ADD TO PRIVATE LIBRARY</Text>
         <Text style={styles.heroTitle}>Select Your Media</Text>
         <Text style={styles.heroSub}>
-          ReelGuard copies videos into isolated app storage. Original files are
-          never modified or deleted.
+          ReelGuard imports media directly by file path to optimize phone storage
+          without duplicating megabytes. Original files remain untouched.
         </Text>
 
         {/* Import Method Options */}
@@ -84,19 +131,19 @@ export default function ImportHubScreen() {
           </Pressable>
 
           <Pressable
-            onPress={handleChooseFiles}
+            onPress={() => setShowFolderModal(true)}
             disabled={loading}
             style={({ pressed }) => [styles.optionCard, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel="Select folder"
+            accessibilityLabel="Import folder address"
           >
             <View style={styles.optionIconBox}>
               <Text style={styles.optionIcon}>📁</Text>
             </View>
             <View style={styles.optionTextContainer}>
-              <Text style={styles.optionTitle}>Select Folder / Multiple Files</Text>
+              <Text style={styles.optionTitle}>Import Folder Address</Text>
               <Text style={styles.optionSub}>
-                Import a collection of episodes or movies at once
+                Enter folder path to automatically import all videos inside it
               </Text>
             </View>
             <Text style={styles.chevron}>›</Text>
@@ -125,6 +172,55 @@ export default function ImportHubScreen() {
           </Text>
         </Card>
       </ScrollView>
+
+      {/* Folder Address Input Modal */}
+      <Modal
+        visible={showFolderModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowFolderModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowFolderModal(false)}
+          />
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Import Folder</Text>
+            <Text style={styles.modalSubtitle}>
+              Enter or paste a folder address on your device to import all video files inside:
+            </Text>
+
+            <TextInput
+              style={styles.folderInput}
+              placeholder="/storage/emulated/0/Download/Series"
+              placeholderTextColor={colors.muted}
+              value={folderAddress}
+              onChangeText={setFolderAddress}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <View style={styles.modalActions}>
+              <Button
+                title="Cancel"
+                variant="outline"
+                size="medium"
+                onPress={() => setShowFolderModal(false)}
+                style={styles.modalBtn}
+              />
+              <Button
+                title={loading ? 'Scanning...' : 'Scan & Import'}
+                variant="primary"
+                size="medium"
+                disabled={loading}
+                onPress={handleImportFolderAddress}
+                style={styles.modalBtn}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -219,5 +315,51 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.small,
     color: colors.muted,
     lineHeight: 18,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(13, 26, 20, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.paper,
+    borderRadius: radius.xxl,
+    padding: spacing.xl,
+    ...shadows.modal,
+  },
+  modalTitle: {
+    fontSize: typography.sizes.h2,
+    fontWeight: typography.weights.bold,
+    color: colors.ink,
+    marginBottom: spacing.xs,
+  },
+  modalSubtitle: {
+    fontSize: typography.sizes.body,
+    color: colors.muted,
+    lineHeight: typography.lineHeights.body,
+    marginBottom: spacing.md,
+  },
+  folderInput: {
+    borderWidth: 1,
+    borderColor: colors.lineDark,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    fontSize: typography.sizes.body,
+    color: colors.ink,
+    backgroundColor: colors.canvas,
+    marginBottom: spacing.lg,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: spacing.md,
+  },
+  modalBtn: {
+    flex: 1,
   },
 });
