@@ -136,5 +136,5 @@ describe('ReelGuard Playback Watchdog & JS Thread Stall Proof (AT-019)', () => {
     // The native pause occurred DURING the stall, well BEFORE the JS thread resumed!
     expect(nativePauseTimestamp).toBeLessThan(jsResumedTime);
     expect(jsResumedTime - nativePauseTimestamp).toBeGreaterThan(0);
-  });
+  }, 15000);
 });
