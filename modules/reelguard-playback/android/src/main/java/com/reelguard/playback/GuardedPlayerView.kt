@@ -67,7 +67,7 @@ class GuardedPlayerView(context: Context, appContext: AppContext) : ExpoView(con
         val exoPlayer = ExoPlayer.Builder(context).build()
         player = exoPlayer
         playerView.player = exoPlayer
-        playerView.useController = true
+        playerView.useController = false
 
         exoPlayer.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -125,6 +125,18 @@ class GuardedPlayerView(context: Context, appContext: AppContext) : ExpoView(con
             } else {
                 p.play()
             }
+        }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        player?.setPlaybackSpeed(speed)
+    }
+
+    fun setCaptionsEnabled(enabled: Boolean) {
+        player?.let { p ->
+            val builder = p.trackSelectionParameters.buildUpon()
+            builder.setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !enabled)
+            p.trackSelectionParameters = builder.build()
         }
     }
 
