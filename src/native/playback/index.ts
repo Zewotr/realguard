@@ -79,5 +79,5 @@ export class PlaybackEnforcementService {
 
 export const playbackEnforcementService = new PlaybackEnforcementService();
 export * from './types';
-export { GuardedPlayerView } from 'modules/reelguard-playback';
+export { GuardedPlayerView, PlaybackWatchdog } from 'modules/reelguard-playback';
 export type { GuardedPlayerViewProps } from 'modules/reelguard-playback';
