@@ -1,34 +1,41 @@
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, Header, ProgressBar, StatBox } from '../../src/components';
 import { getDatabase } from '../../src/db/database';
-import { PointsLedgerRepository } from '../../src/repositories/pointsLedgerRepository';
+import { DisciplineService, DisciplineSummary, RankInfo } from '../../src/features/discipline/disciplineService';
 import { colors, radius, spacing, typography } from '../../src/theme';
 
 export default function RankScreen() {
-  const [totalXp, setTotalXp] = useState(0);
+  const [summary, setSummary] = useState<DisciplineSummary>({
+    rankInfo: DisciplineService.calculateRank(0),
+    currentStreakDays: 0,
+    totalCompliantDays: 0,
+    recentXpEvents: [],
+  });
 
-  useEffect(() => {
-    let isMounted = true;
-    async function loadXp() {
-      try {
-        const db = await getDatabase();
-        const repo = new PointsLedgerRepository(db);
-        const xp = await repo.getTotalXp();
-        if (isMounted) setTotalXp(xp);
-      } catch (err) {
-        console.error('Failed to load XP:', err);
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      async function loadDiscipline() {
+        try {
+          const db = await getDatabase();
+          const service = new DisciplineService(db);
+          const data = await service.getDisciplineSummary();
+          if (isMounted) setSummary(data);
+        } catch (err) {
+          console.error('Failed to load discipline summary:', err);
+        }
       }
-    }
-    loadXp();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+      loadDiscipline();
+      return () => {
+        isMounted = false;
+      };
+    }, [])
+  );
 
-  const nextThreshold = 250;
-  const progressRatio = Math.min(1.0, totalXp / nextThreshold);
+  const { rankInfo, currentStreakDays, totalCompliantDays } = summary;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -46,18 +53,20 @@ export default function RankScreen() {
             </View>
           </View>
 
-          <Text style={styles.rankTitle}>Focused</Text>
-          <Text style={styles.rankDescription}>
-            Building intentional media habits with calm, reliable boundaries.
-          </Text>
+          <Text style={styles.rankTitle}>{rankInfo.rank}</Text>
+          <Text style={styles.rankDescription}>{rankInfo.description}</Text>
 
           <View style={styles.progressSection}>
             <View style={styles.progressTextRow}>
-              <Text style={styles.xpText}>{totalXp} XP</Text>
-              <Text style={styles.nextThresholdText}>{nextThreshold} XP (Guardian)</Text>
+              <Text style={styles.xpText}>{rankInfo.currentXp} XP</Text>
+              <Text style={styles.nextThresholdText}>
+                {rankInfo.nextRankTitle
+                  ? `${rankInfo.nextThresholdXp} XP (${rankInfo.nextRankTitle})`
+                  : 'Master (Max Tier)'}
+              </Text>
             </View>
             <ProgressBar
-              progress={progressRatio}
+              progress={rankInfo.progressRatio}
               color={colors.mint}
               trackColor="rgba(255, 255, 255, 0.15)"
               height={8}
@@ -71,14 +80,14 @@ export default function RankScreen() {
             icon="✦"
             iconColor={colors.amberDark}
             label="Consistency"
-            value="Day 1"
+            value={`${currentStreakDays} Day${currentStreakDays === 1 ? '' : 's'}`}
             subValue="Current streak"
           />
           <StatBox
             icon="✓"
             iconColor={colors.green}
             label="Compliant Windows"
-            value="1"
+            value={String(totalCompliantDays)}
             subValue="Completed within limit"
           />
         </View>
@@ -92,12 +101,20 @@ export default function RankScreen() {
           </Text>
 
           <View style={styles.bulletRow}>
-            <Text style={styles.bulletIcon}>+25 XP</Text>
+            <Text style={styles.bulletIcon}>+10 XP</Text>
             <Text style={styles.bulletText}>Compliant daily viewing window</Text>
           </View>
           <View style={styles.bulletRow}>
-            <Text style={styles.bulletIcon}>+50 XP</Text>
+            <Text style={styles.bulletIcon}>+5 XP</Text>
+            <Text style={styles.bulletText}>3-day intentional viewing streak</Text>
+          </View>
+          <View style={styles.bulletRow}>
+            <Text style={styles.bulletIcon}>+15 XP</Text>
             <Text style={styles.bulletText}>7-day intentional viewing streak</Text>
+          </View>
+          <View style={styles.bulletRow}>
+            <Text style={styles.bulletIcon}>+50 XP</Text>
+            <Text style={styles.bulletText}>30-day intentional viewing streak</Text>
           </View>
           <View style={styles.bulletRow}>
             <Text style={styles.bulletIcon}>0 XP</Text>
