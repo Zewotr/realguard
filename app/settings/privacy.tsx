@@ -118,7 +118,7 @@ export default function PrivacyScreen() {
       <ConfirmModal
         visible={showDeleteModal}
         title="Erase All Data?"
-        message="This action is irreversible. All viewing records, rank points, and app settings will be permanently erased. You will be returned to onboarding."
+        message="This action is irreversible. All viewing records, private media copies, rank points, and app settings will be permanently erased. (Original source files outside ReelGuard will remain untouched)."
         confirmText="Yes, Erase Everything"
         cancelText="Cancel"
         isDestructive
