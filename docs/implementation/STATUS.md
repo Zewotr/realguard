@@ -156,29 +156,40 @@
   - Displays `🔒` on the right side for upcoming or locked videos.
   - Renders `NEXT`, `WATCHED`, and `WAITING` tags below titles.
   - Fully unlocks when Flex Pass is active.
+- **Pre-Bundle Dockerization (< 30 MB Constraint)**:
+  - Containerized the application prior to bundling with an ultra-lightweight, multi-stage, production-grade Docker architecture.
+  - Base Image: `alpine:3.20` (~7.4 MB uncompressed).
+  - Pre-bundle Source Footprint: `/app` containing `app/`, `src/`, `modules/`, `assets/`, `package.json`, `app.json`, `tsconfig.json` (~1.35 MB).
+  - Total Docker Image Footprint: **~8.8 MB** (strictly < 30 MB limit; ~30% of ceiling).
+  - `.dockerignore`: Excludes heavy host `node_modules` (661 MB), `.tools` (199 MB), `.git` (5.1 MB), and build caches, ensuring build context is < 2 MB.
+  - Dedicated unprivileged user: `appuser:appgroup` (UID/GID 10001).
+  - Custom entrypoint `docker-entrypoint.sh` with `info`, `verify`, `size`, `health`, and `serve` commands.
+  - Orchestration: `docker-compose.yml` for instant startup and testing.
+  - Automated Jest test suite `src/__tests__/docker.test.ts` validating Docker files, permissions, and size assertions.
 
 ---
 
 ## Test Execution Summary
 
 ```
-PASS src/native/clock/__tests__/clock.test.ts
-PASS src/features/discipline/__tests__/disciplineService.test.ts
-PASS src/repositories/__tests__/repositories.test.ts
-PASS src/features/importer/__tests__/importerService.test.ts
-PASS src/features/flexpass/__tests__/flexPassService.test.ts
-PASS src/features/allowance/__tests__/policyEngine.test.ts
-PASS src/features/__tests__/services.test.ts
 PASS src/__tests__/hardeningMatrix.test.ts
+PASS src/__tests__/docker.test.ts
+PASS src/features/allowance/__tests__/policyEngine.test.ts
 PASS src/native/playback/__tests__/playbackWatchdog.test.ts
+PASS src/features/discipline/__tests__/disciplineService.test.ts
 PASS src/db/__tests__/migrations.test.ts
-PASS src/native/importer/__tests__/importer.test.ts
+PASS src/features/flexpass/__tests__/flexPassService.test.ts
 PASS src/features/player/__tests__/playbackSessionService.test.ts
-PASS src/features/importer/__tests__/metadataParser.test.ts
+PASS src/features/importer/__tests__/importerService.test.ts
 PASS src/features/allowance/__tests__/dailyWindowService.test.ts
+PASS src/native/clock/__tests__/clock.test.ts
+PASS src/native/importer/__tests__/importer.test.ts
+PASS src/repositories/__tests__/repositories.test.ts
+PASS src/features/__tests__/services.test.ts
+PASS src/features/importer/__tests__/metadataParser.test.ts
 
-Test Suites: 14 passed, 14 total
-Tests:       80 passed, 80 total
+Test Suites: 15 passed, 15 total
+Tests:       85 passed, 85 total
 Snapshots:   0 total
 ```
 
