@@ -24,9 +24,9 @@ class GuardedPlayerView(context: Context, appContext: AppContext) : ExpoView(con
     private var armStartRealtimeMs = 0L
     private var currentSessionId: String = ""
 
-    val onEnforcementPaused by EventDispatcher()
-    val onPlaybackProgress by EventDispatcher()
-    val onPlaybackEnded by EventDispatcher()
+    val onEnforcementPaused by EventDispatcher<Map<String, Any>>()
+    val onPlaybackProgress by EventDispatcher<Map<String, Any>>()
+    val onPlaybackEnded by EventDispatcher<Map<String, Any>>()
 
     private val watchdogRunnable = object : Runnable {
         override fun run() {
