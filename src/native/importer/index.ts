@@ -2,6 +2,10 @@ import {
   copyContentUriToPrivateStorage,
   getAvailableStorageBytes,
   NativeImportResult,
+  takePersistablePermission,
+  scanFolderForVideos,
+  deleteFileOrUri,
+  ScannedVideoFile,
 } from 'modules/reelguard-importer';
 import {
   ImportSource,
@@ -63,5 +67,12 @@ export async function importMediaToPrivateStorage(
   };
 }
 
-export { copyContentUriToPrivateStorage, getAvailableStorageBytes } from 'modules/reelguard-importer';
+export {
+  copyContentUriToPrivateStorage,
+  getAvailableStorageBytes,
+  takePersistablePermission,
+  scanFolderForVideos,
+  deleteFileOrUri,
+} from 'modules/reelguard-importer';
+export type { ScannedVideoFile } from 'modules/reelguard-importer';
 export * from './types';
