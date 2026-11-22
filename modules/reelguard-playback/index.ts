@@ -145,10 +145,124 @@ if (NativePlaybackModule) {
   }
 }
 
+let ExpoVideoComponents: {
+  useVideoPlayer: any;
+  VideoView: any;
+} | null = null;
+
+try {
+  const expoVideo = require('expo-video');
+  if (expoVideo && expoVideo.useVideoPlayer && expoVideo.VideoView) {
+    ExpoVideoComponents = {
+      useVideoPlayer: expoVideo.useVideoPlayer,
+      VideoView: expoVideo.VideoView,
+    };
+  }
+} catch {
+  ExpoVideoComponents = null;
+}
+
+const ExpoVideoGuardedPlayerView: React.FC<GuardedPlayerViewProps> = (props) => {
+  const React = require('react');
+  const { useEffect } = React;
+  const { useVideoPlayer, VideoView } = ExpoVideoComponents!;
+
+  const player = useVideoPlayer(props.videoUri || '', (p: any) => {
+    p.loop = false;
+    p.playbackRate = props.playbackSpeed || 1.0;
+    if (props.playbackPositionMs && props.playbackPositionMs > 0) {
+      p.currentTime = props.playbackPositionMs / 1000;
+    }
+    if (!props.isPaused) {
+      p.play();
+    }
+  });
+
+  // Watchdog allowance timer
+  useEffect(() => {
+    if (props.remainingAllowanceMs <= 0) {
+      player.pause();
+      props.onEnforcementPaused?.({
+        nativeEvent: {
+          reason: 'allowance_exhausted',
+          sessionId: 'session',
+          stoppedAtElapsedRealtimeMs: Date.now(),
+        },
+      });
+      return;
+    }
+
+    if (!props.isPaused) {
+      const timer = setTimeout(() => {
+        player.pause();
+        props.onEnforcementPaused?.({
+          nativeEvent: {
+            reason: 'allowance_exhausted',
+            sessionId: 'session',
+            stoppedAtElapsedRealtimeMs: Date.now(),
+          },
+        });
+      }, props.remainingAllowanceMs);
+      return () => clearTimeout(timer);
+    }
+  }, [props.remainingAllowanceMs, props.isPaused, player]);
+
+  // Handle play / pause
+  useEffect(() => {
+    if (props.isPaused) {
+      player.pause();
+    } else {
+      player.play();
+    }
+  }, [props.isPaused, player]);
+
+  // Handle speed changes
+  useEffect(() => {
+    if (props.playbackSpeed) {
+      player.playbackRate = props.playbackSpeed;
+    }
+  }, [props.playbackSpeed, player]);
+
+  // Listen to timeUpdate and playToEnd
+  useEffect(() => {
+    const timeSub = player.addListener('timeUpdate', (payload: any) => {
+      const posMs = Math.round((payload?.currentTime ?? player.currentTime ?? 0) * 1000);
+      const durMs = Math.round((player.duration || 0) * 1000);
+      props.onPlaybackProgress?.({
+        nativeEvent: {
+          positionMs: posMs,
+          durationMs: durMs,
+          elapsedActiveMs: 0,
+        },
+      });
+    });
+
+    const endSub = player.addListener('playToEnd', () => {
+      props.onPlaybackEnded?.();
+    });
+
+    return () => {
+      timeSub?.remove?.();
+      endSub?.remove?.();
+    };
+  }, [player, props.onPlaybackProgress, props.onPlaybackEnded]);
+
+  return React.createElement(VideoView, {
+    player,
+    style: props.style,
+    nativeControls: false,
+    allowsFullscreen: false,
+    contentFit: 'contain',
+  });
+};
+
 export const GuardedPlayerView: React.FC<GuardedPlayerViewProps> = (props) => {
   const React = require('react');
   if (NativeGuardedPlayerView) {
     return React.createElement(NativeGuardedPlayerView, props);
+  }
+  if (ExpoVideoComponents) {
+    return React.createElement(ExpoVideoGuardedPlayerView, props);
   }
   // Fallback placeholder for tests and dev environments
   const { View, Text } = require('react-native');
