@@ -156,6 +156,23 @@
   - Displays `🔒` on the right side for upcoming or locked videos.
   - Renders `NEXT`, `WATCHED`, and `WAITING` tags below titles.
   - Fully unlocks when Flex Pass is active.
+- **Video Player Integration & Real Surface Rendering**:
+  - Identified root cause in Expo Go: custom Kotlin modules (`requireNativeViewManager('ReelGuardPlayback')`) are not bundled into Expo Go, resulting in a fallback placeholder.
+  - Implemented `ExpoVideoGuardedPlayerView` in `modules/reelguard-playback/index.ts` using `expo-video` (`VideoView` and `useVideoPlayer`), rendering and decoding real video on physical devices in Expo Go with full playback progress, seeking, rate, watchdog timer, and playToEnd listeners.
+  - Added layout bound overrides (`onLayout`, `onMeasure`) and `playWhenReady = true` in `GuardedPlayerView.kt` so native builds render full-screen video surfaces without sizing issues.
+- **Direct Storage Folder Permission & Episode Fetching**:
+  - Implemented `handlePickStorageFolder()` using Android Storage Access Framework (`requestDirectoryPermissionsAsync`).
+  - Added "📂 Choose Storage Folder" prominent action cards in both `app/import/index.tsx` and `app/(tabs)/library.tsx`.
+  - Upon granting permission, reads directory contents (`readDirectoryAsync`), filters video extensions, creates or updates the folder in SQLite, and immediately navigates straight into `/library/folder/[id]` so the user instantly sees all episodes.
+- **Folder & Season Queue Tags & Dynamic Lock Symbol**:
+  - Automatically deletes the lock symbol for "that day's video" (`NEXT`) and shows `Play` / `Resume`.
+  - Shows `🔒` lock symbol for upcoming episodes with `WAITING` status tag.
+  - Shows `WATCHED` status tag for completed videos.
+  - Tapping a locked episode displays clear educational alerts explaining daily limits and midnight reset.
+  - Fully removes locks when 24h Flex Pass is active.
+- **Full Media Player Controls & Completion Prompt**:
+  - Integrated speed selector (`0.75x`, `1.0x`, `1.25x`, `1.5x`, `2.0x`), captions toggle (`[CC]`), screen rotate button (`🔄 Rotate` / `⛶ 90°`), and 10s skip controls.
+  - Integrated completion dialog prompting user to delete the finished file to free storage and unlock the next episode for tomorrow, or keep it in the library.
 - **Pre-Bundle Dockerization (< 30 MB Constraint)**:
   - Containerized the application prior to bundling with an ultra-lightweight, multi-stage, production-grade Docker architecture.
   - Base Image: `alpine:3.20` (~7.4 MB uncompressed).
@@ -195,3 +212,4 @@ Snapshots:   0 total
 
 - **Typecheck (`tsc --noEmit`):** 0 errors, exit code 0
 - **Expo Config (`expo config --type public`):** Valid, package `com.reelguard.app`, exit code 0
+- **Development Environment & Fast Refresh:** Added `react-refresh` (`^0.19.0`) to resolve Babel Fast Refresh transform dependency in development mode; verified development Metro bundle compilation (`1,407 modules`).
