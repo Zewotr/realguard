@@ -119,6 +119,23 @@ export default function LibraryScreen() {
           })}
         </View>
 
+        {/* Quick Folder Import Banner */}
+        <Pressable
+          onPress={() => router.push('/import')}
+          style={({ pressed }) => [styles.folderBanner, pressed && styles.folderBannerPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Choose storage folder"
+        >
+          <Text style={styles.folderBannerIcon}>📂</Text>
+          <View style={styles.folderBannerText}>
+            <Text style={styles.folderBannerTitle}>Choose Storage Folder</Text>
+            <Text style={styles.folderBannerSub}>
+              Grant permission to a folder to fetch & view all episodes inside
+            </Text>
+          </View>
+          <Text style={styles.folderBannerChevron}>›</Text>
+        </Pressable>
+
         {/* Content */}
         {filteredItems.length === 0 ? (
           <EmptyState
@@ -227,6 +244,41 @@ const styles = StyleSheet.create({
   },
   filterChipTextActive: {
     color: colors.greenDark,
+    fontWeight: typography.weights.bold,
+  },
+  folderBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f5faf7',
+    borderWidth: 1,
+    borderColor: colors.mint,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  folderBannerPressed: {
+    backgroundColor: '#eaf4ee',
+  },
+  folderBannerIcon: {
+    fontSize: 24,
+    marginRight: spacing.md,
+  },
+  folderBannerText: {
+    flex: 1,
+  },
+  folderBannerTitle: {
+    fontSize: typography.sizes.body,
+    fontWeight: typography.weights.bold,
+    color: colors.ink,
+  },
+  folderBannerSub: {
+    fontSize: typography.sizes.small - 1,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  folderBannerChevron: {
+    fontSize: 20,
+    color: colors.muted,
     fontWeight: typography.weights.bold,
   },
   emptyState: {
