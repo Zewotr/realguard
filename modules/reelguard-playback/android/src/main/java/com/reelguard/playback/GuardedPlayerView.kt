@@ -63,6 +63,16 @@ class GuardedPlayerView(context: Context, appContext: AppContext) : ExpoView(con
         initializePlayer()
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        playerView.layout(0, 0, right - left, bottom - top)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        playerView.measure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     private fun initializePlayer() {
         val exoPlayer = ExoPlayer.Builder(context).build()
         player = exoPlayer
@@ -91,6 +101,7 @@ class GuardedPlayerView(context: Context, appContext: AppContext) : ExpoView(con
             val uri = Uri.parse(uriString)
             val mediaItem = MediaItem.fromUri(uri)
             p.setMediaItem(mediaItem)
+            p.playWhenReady = true
             p.prepare()
         }
     }
