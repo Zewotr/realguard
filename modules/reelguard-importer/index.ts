@@ -1,4 +1,4 @@
-import { requireNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 
 export type NativeImportResult = {
   relativePath: string;
@@ -12,6 +12,7 @@ export type ScannedVideoFile = {
   name: string;
   size: number;
   mimeType: string;
+  durationMs?: number;
 };
 
 let NativeImporterModule: {
@@ -20,10 +21,11 @@ let NativeImporterModule: {
   takePersistablePermission(uri: string): boolean;
   scanFolderForVideos(folderPathOrUri: string): Promise<ScannedVideoFile[]>;
   deleteFileOrUri(uriOrPath: string): boolean;
+  getVideoDurationMs(uriOrPath: string): number;
 } | null = null;
 
 try {
-  NativeImporterModule = requireNativeModule('ReelGuardImporter');
+  NativeImporterModule = requireOptionalNativeModule('ReelGuardImporter');
 } catch {
   NativeImporterModule = null;
 }
@@ -54,6 +56,13 @@ export async function scanFolderForVideos(folderPathOrUri: string): Promise<Scan
       mimeType: 'video/mp4',
     },
   ];
+}
+
+export function getVideoDurationMs(uriOrPath: string): number {
+  if (NativeImporterModule?.getVideoDurationMs) {
+    return NativeImporterModule.getVideoDurationMs(uriOrPath);
+  }
+  return 0;
 }
 
 export function deleteFileOrUri(uriOrPath: string): boolean {
