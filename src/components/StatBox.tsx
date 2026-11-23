@@ -1,5 +1,12 @@
 import React from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { colors, radius, spacing, typography } from '../theme';
 
 export interface StatBoxProps {
@@ -8,6 +15,7 @@ export interface StatBoxProps {
   label: string;
   value: string | number;
   subValue?: string;
+  onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -17,9 +25,10 @@ export const StatBox: React.FC<StatBoxProps> = ({
   label,
   value,
   subValue,
+  onPress,
   style,
 }) => {
-  return (
+  const content = (
     <View style={[styles.container, style]}>
       <View style={styles.topRow}>
         {icon ? <Text style={[styles.icon, { color: iconColor }]}>{icon}</Text> : null}
@@ -29,9 +38,27 @@ export const StatBox: React.FC<StatBoxProps> = ({
       {subValue ? <Text style={styles.subValue}>{subValue}</Text> : null}
     </View>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={styles.pressableWrapper}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value}`}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return content;
 };
 
 const styles = StyleSheet.create({
+  pressableWrapper: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.paper,
