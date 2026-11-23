@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
+  Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,7 +24,11 @@ export default function WelcomeScreen() {
         <Text style={styles.eyebrow}>YOUR TIME. YOUR CHOICE.</Text>
 
         <View style={styles.markContainer}>
-          <Text style={styles.mark}>◈</Text>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.logoImage}
+            resizeMode="cover"
+          />
         </View>
 
         <Text style={styles.heroTitle}>
@@ -81,11 +87,21 @@ export default function WelcomeScreen() {
         {/* CTA */}
         <View style={styles.ctaContainer}>
           <Button
-            title="Set up my viewing rules  →"
-            onPress={() => router.push('/(onboarding)/rules')}
+            title="See what you can do with app  →"
+            onPress={() => router.push('/(onboarding)/guide' as any)}
             size="large"
             fullWidth
           />
+          <Pressable
+            onPress={() => router.push('/(onboarding)/rules')}
+            style={styles.secondarySetupButton}
+            accessibilityRole="button"
+            accessibilityLabel="Skip to viewing rules setup"
+          >
+            <Text style={styles.secondarySetupText}>
+              Skip tour & set viewing rules  →
+            </Text>
+          </Pressable>
           <Text style={styles.subtext}>No account · No ads · Works offline</Text>
         </View>
       </ScrollView>
@@ -111,10 +127,14 @@ const styles = StyleSheet.create({
   },
   markContainer: {
     marginVertical: spacing.lg,
+    alignItems: 'center',
   },
-  mark: {
-    fontSize: 48,
-    color: colors.green,
+  logoImage: {
+    width: 140,
+    height: 140,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.line,
   },
   heroTitle: {
     fontSize: 32,
@@ -200,6 +220,22 @@ const styles = StyleSheet.create({
   },
   ctaContainer: {
     marginTop: spacing.md,
+  },
+  secondarySetupButton: {
+    marginTop: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.lineDark,
+    backgroundColor: colors.paperSoft,
+    minHeight: 48,
+  },
+  secondarySetupText: {
+    fontSize: typography.sizes.body,
+    fontWeight: typography.weights.bold,
+    color: colors.ink,
   },
   subtext: {
     fontSize: typography.sizes.small - 1,
