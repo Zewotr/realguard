@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, Header } from '../../src/components';
 import { colors, radius, spacing, typography } from '../../src/theme';
@@ -18,12 +18,14 @@ export default function AboutScreen() {
         {/* Brand Hero */}
         <Card variant="paper" style={styles.card}>
           <View style={styles.brandRow}>
-            <View style={styles.brandMark}>
-              <Text style={styles.brandMarkText}>◈</Text>
-            </View>
-            <View>
-              <Text style={styles.appName}>ReelGuard</Text>
-              <Text style={styles.appVersion}>Version 1.0.0 (v1 Baseline)</Text>
+            <Image
+              source={require('../../assets/logo.png')}
+              style={styles.brandLogo}
+              resizeMode="cover"
+            />
+            <View style={styles.brandTitleBox}>
+              <Text style={styles.appName}>RealGuard Movies</Text>
+              <Text style={styles.appVersion}>Version 1.0.0 · Developed by Zewotr</Text>
             </View>
           </View>
           <Text style={styles.appDescription}>
@@ -77,18 +79,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  brandMark: {
-    width: 44,
-    height: 44,
+  brandLogo: {
+    width: 52,
+    height: 52,
     borderRadius: radius.md,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.lineDark,
     marginRight: spacing.md,
   },
-  brandMarkText: {
-    fontSize: 22,
-    color: colors.mint,
+  brandTitleBox: {
+    flex: 1,
   },
   appName: {
     fontSize: typography.sizes.h2,
