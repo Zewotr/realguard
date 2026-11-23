@@ -138,7 +138,11 @@ export default function GuideScreen() {
   const handleNext = () => {
     if (isLastStep) {
       if (isAlreadyOnboarded) {
-        router.back();
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(tabs)');
+        }
       } else {
         router.push('/(onboarding)/rules');
       }
@@ -151,13 +155,23 @@ export default function GuideScreen() {
     if (currentStep > 0) {
       setCurrentStep((prev) => prev - 1);
     } else {
-      router.back();
+      if (router.canGoBack()) {
+        router.back();
+      } else if (isAlreadyOnboarded) {
+        router.replace('/(tabs)');
+      } else {
+        router.replace('/(onboarding)/welcome');
+      }
     }
   };
 
   const handleSkipOrClose = () => {
     if (isAlreadyOnboarded) {
-      router.back();
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/(tabs)');
+      }
     } else {
       router.push('/(onboarding)/rules');
     }
