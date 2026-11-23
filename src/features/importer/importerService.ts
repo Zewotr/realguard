@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import {
   copyContentUriToPrivateStorage,
   getAvailableStorageBytes,
+  getVideoDurationMs,
   scanFolderForVideos,
   takePersistablePermission,
 } from '../../native/importer';
@@ -107,6 +108,8 @@ export class ImporterService {
       const metadata = parseFilenameMetadata(file.name);
       const existing = existingByFilename.get(file.name.toLowerCase());
       const isDuplicate = existing !== undefined;
+      const durMs = getVideoDurationMs(file.uri);
+      const isTooShort = durMs > 0 && durMs < 20 * 60 * 1000;
 
       return {
         id: `prep_${idx}_${Date.now()}`,
@@ -114,7 +117,7 @@ export class ImporterService {
         metadata,
         isDuplicate,
         duplicateTitle: existing?.title,
-        included: !isDuplicate, // Exclude duplicates by default
+        included: !isDuplicate && !isTooShort, // Exclude duplicates and videos under 20 minutes
       };
     });
 
@@ -165,6 +168,13 @@ export class ImporterService {
       });
 
       try {
+        const durMs = getVideoDurationMs(file.uri);
+        // If video duration is less than 20 min, don't import that video (Item 3)
+        if (durMs > 0 && durMs < 20 * 60 * 1000) {
+          failedCount++;
+          continue;
+        }
+
         const ext = file.name.split('.').pop() || 'mp4';
         let storageKey = file.uri;
         let finalByteSize = file.size;
@@ -249,7 +259,7 @@ export class ImporterService {
           file_extension: ext,
           file_size_bytes: finalByteSize,
           sha256: finalSha256,
-          duration_ms: null, // Populated upon first playback probe
+          duration_ms: durMs > 0 ? durMs : null,
           artwork_storage_key: null,
           playback_position_ms: 0,
           is_favorite: 0,
