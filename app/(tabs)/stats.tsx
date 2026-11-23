@@ -120,17 +120,32 @@ export default function StatsScreen() {
             help you understand impulse triggers. They do not decrease your rank.
           </Text>
 
-          <Pressable
-            onPress={() => router.push('/history/blocked')}
-            style={({ pressed }) => [
-              styles.reviewButton,
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="View blocked attempts log"
-          >
-            <Text style={styles.reviewButtonText}>View Blocked Attempts Log →</Text>
-          </Pressable>
+          <View style={styles.historyActionRow}>
+            <Pressable
+              onPress={() => router.push('/history')}
+              style={({ pressed }) => [
+                styles.reviewButton,
+                styles.historyButton,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="View full viewing sessions and XP history"
+            >
+              <Text style={styles.historyButtonText}>Viewing & XP History ↗</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/history/blocked')}
+              style={({ pressed }) => [
+                styles.reviewButton,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="View blocked attempts log"
+            >
+              <Text style={styles.reviewButtonText}>Blocked Attempts Log →</Text>
+            </Pressable>
+          </View>
         </Card>
       </ScrollView>
     </SafeAreaView>
@@ -209,8 +224,23 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginVertical: spacing.md,
   },
+  historyActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  historyButton: {
+    flex: 1,
+  },
+  historyButtonText: {
+    fontSize: typography.sizes.small,
+    fontWeight: typography.weights.bold,
+    color: colors.ink,
+  },
   reviewButton: {
     paddingVertical: spacing.sm,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   reviewButtonText: {
     fontSize: typography.sizes.small,
