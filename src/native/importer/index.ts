@@ -73,6 +73,7 @@ export {
   takePersistablePermission,
   scanFolderForVideos,
   deleteFileOrUri,
+  getVideoDurationMs,
 } from 'modules/reelguard-importer';
 export type { ScannedVideoFile } from 'modules/reelguard-importer';
 export * from './types';
