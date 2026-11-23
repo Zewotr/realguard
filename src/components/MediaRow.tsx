@@ -25,6 +25,7 @@ export interface MediaRowProps {
   isLocked?: boolean;
   onPressAction?: () => void;
   onPressRow?: () => void;
+  onPressRemove?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -41,6 +42,7 @@ export const MediaRow: React.FC<MediaRowProps> = ({
   isLocked = false,
   onPressAction,
   onPressRow,
+  onPressRemove,
   style,
 }) => {
   const metaText = [
@@ -98,18 +100,35 @@ export const MediaRow: React.FC<MediaRowProps> = ({
         </View>
       </View>
 
-      {isLocked ? (
-        <View style={styles.lockBox} accessibilityLabel="Episode locked for today">
-          <Text style={styles.lockIcon}>🔒</Text>
-        </View>
-      ) : onPressAction ? (
-        <Button
-          title={actionLabel}
-          onPress={onPressAction}
-          variant="secondary"
-          size="small"
-        />
-      ) : null}
+      <View style={styles.actionContainer}>
+        {isLocked ? (
+          <View style={styles.lockBox} accessibilityLabel="Episode locked for today">
+            <Text style={styles.lockIcon}>🔒</Text>
+          </View>
+        ) : onPressAction ? (
+          <Button
+            title={actionLabel}
+            onPress={onPressAction}
+            variant="secondary"
+            size="small"
+          />
+        ) : null}
+
+        {onPressRemove && (
+          <Pressable
+            onPress={onPressRemove}
+            style={({ pressed }) => [
+              styles.removeButton,
+              pressed && styles.removeButtonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${title} from library`}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.removeIcon}>✕</Text>
+          </Pressable>
+        )}
+      </View>
     </Pressable>
   );
 };
@@ -151,18 +170,41 @@ const styles = StyleSheet.create({
   statusRow: {
     marginTop: spacing.xs,
   },
-  lockBox: {
+  actionContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  removeButton: {
     width: 36,
     height: 36,
     borderRadius: radius.md,
-    backgroundColor: colors.canvas,
+    backgroundColor: '#fff0ee',
     borderWidth: 1,
-    borderColor: colors.lineDark,
+    borderColor: '#f9c8c5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  removeButtonPressed: {
+    backgroundColor: '#fcdcd9',
+  },
+  removeIcon: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: colors.redDark,
+  },
+  lockBox: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: '#f1f5f2',
+    borderWidth: 1.5,
+    borderColor: '#c2d1c6',
     justifyContent: 'center',
     alignItems: 'center',
   },
   lockIcon: {
-    fontSize: 16,
+    fontSize: 20,
   },
 });
 
