@@ -1,4 +1,4 @@
-import { requireNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 
 export type ClockSnapshot = {
   wallUtcMs: number;
@@ -9,7 +9,7 @@ export type ClockSnapshot = {
 
 let NativeClockModule: { getClockSnapshot(): ClockSnapshot } | null = null;
 try {
-  NativeClockModule = requireNativeModule('ReelGuardClock');
+  NativeClockModule = requireOptionalNativeModule('ReelGuardClock');
 } catch {
   NativeClockModule = null;
 }
