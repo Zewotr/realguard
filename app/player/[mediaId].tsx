@@ -137,11 +137,29 @@ export default function PlayerScreen() {
         setPlaybackMode(decision.mode);
         setRemainingBudgetMs(activeResult.remainingBudgetMs);
 
-        // Resolve local file URI
+        // Resolve original storage pointer (like VLC / MX Player: zero-copy pointer)
         let uri = item.storage_key;
-        if (!uri.startsWith('file://') && !uri.startsWith('content://')) {
-          const FileSystem = require('expo-file-system');
-          uri = `${FileSystem.documentDirectory}${item.storage_key}`;
+        if (uri.startsWith('content://') || uri.startsWith('file://')) {
+          // Direct content or file URI pointer
+        } else if (uri.startsWith('/')) {
+          // Absolute Android filesystem pointer (e.g. /storage/emulated/0/...)
+          uri = `file://${uri}`;
+        } else {
+          // Relative path in app files (if any legacy file)
+          try {
+            const { Paths } = require('expo-file-system');
+            const base = Paths?.document?.uri
+              ? (Paths.document.uri.endsWith('/') ? Paths.document.uri : `${Paths.document.uri}/`)
+              : '';
+            uri = `${base}${item.storage_key}`;
+          } catch {
+            try {
+              const FileSystem = require('expo-file-system/legacy');
+              uri = `${FileSystem?.documentDirectory || ''}${item.storage_key}`;
+            } catch {
+              uri = `file://${item.storage_key}`;
+            }
+          }
         }
         setVideoUri(uri);
         setIsLoading(false);
@@ -283,11 +301,27 @@ export default function PlayerScreen() {
 
         setRemainingBudgetMs(result.remainingDailyBudgetMs);
 
-        if (result.isCapExhausted) {
-          // Hard 80-minute limit reached!
+        if (result.isCapExhausted || result.remainingDailyBudgetMs <= 0) {
+          // Hard 80-minute limit reached in the middle of video!
+          // 1. Halt playback at that exact position
           setIsPlaying(false);
+          setIsPausedByUser(true);
+
+          // 2. Save current playback position and close segment
           await service.closeSegment(segmentId, 'time_exhausted', clock);
-          setLockReason('DAILY_TIME_EXHAUSTED');
+          const mediaRepo = new MediaRepository(db);
+          await mediaRepo.updatePlaybackPosition(mediaId, pos);
+
+          // 3. Redirect user to HomeScreen which shows daily limit hits
+          router.replace({
+            pathname: '/(tabs)',
+            params: {
+              limitHit: 'true',
+              title: mediaItem?.title || 'Video',
+              pausedAtMs: String(pos),
+            },
+          });
+          return;
         }
       } catch (err) {
         console.error('Failed to record progress:', err);
@@ -298,16 +332,29 @@ export default function PlayerScreen() {
   // Watchdog native enforcement paused
   const handleEnforcementPaused = async () => {
     setIsPlaying(false);
+    setIsPausedByUser(true);
     if (sessionId && segmentId) {
       try {
         const db = await getDatabase();
         const service = new PlaybackSessionService(db);
+        const mediaRepo = new MediaRepository(db);
         await service.closeSegment(segmentId, 'time_exhausted', fetchClockSnapshot());
+        if (mediaItem) {
+          await mediaRepo.updatePlaybackPosition(mediaItem.id, mediaPositionMs);
+        }
       } catch (err) {
         console.error('Failed to close segment after enforcement:', err);
       }
     }
-    setLockReason('DAILY_TIME_EXHAUSTED');
+    // Redirect user to HomeScreen which shows daily limit hits
+    router.replace({
+      pathname: '/(tabs)',
+      params: {
+        limitHit: 'true',
+        title: mediaItem?.title || 'Video',
+        pausedAtMs: String(mediaPositionMs),
+      },
+    });
   };
 
   // Speed cycle handler
@@ -362,10 +409,20 @@ export default function PlayerScreen() {
 
         if (videoUri) {
           try {
-            const FileSystem = require('expo-file-system');
-            await FileSystem.deleteAsync(videoUri, { idempotent: true });
+            const { File } = require('expo-file-system');
+            if (File) {
+              new File(videoUri).delete();
+            } else {
+              const FileSystem = require('expo-file-system/legacy');
+              await FileSystem.deleteAsync(videoUri, { idempotent: true });
+            }
           } catch (fsErr) {
-            console.warn('Physical file deletion notice:', fsErr);
+            try {
+              const FileSystem = require('expo-file-system/legacy');
+              await FileSystem.deleteAsync(videoUri, { idempotent: true });
+            } catch {
+              console.warn('Physical file deletion notice:', fsErr);
+            }
           }
         }
       }
@@ -420,7 +477,7 @@ export default function PlayerScreen() {
     );
   }
 
-  if (isLoading || !mediaItem) {
+  if (isLoading || !mediaItem || !videoUri) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.mint} />
