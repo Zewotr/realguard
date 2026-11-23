@@ -8,11 +8,14 @@
     "userInterfaceStyle": "light",
     "scheme": "reelguard",
     "splash": {
-      "backgroundColor": "#eef2ef"
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0d1a15"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#172821"
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0d1a15"
       },
       "package": "com.reelguard.app"
     },
