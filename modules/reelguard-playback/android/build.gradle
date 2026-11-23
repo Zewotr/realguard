@@ -17,6 +17,7 @@ android {
 
 dependencies {
   def androidxMedia3Version = "1.9.1"
+  implementation "androidx.media3:media3-common:${androidxMedia3Version}"
   implementation "androidx.media3:media3-exoplayer:${androidxMedia3Version}"
   implementation "androidx.media3:media3-ui:${androidxMedia3Version}"
 }
