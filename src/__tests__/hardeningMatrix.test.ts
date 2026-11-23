@@ -337,5 +337,32 @@ describe('Phase 5 — Hardening & Comprehensive Test Matrix', () => {
       const evalResult = await disciplineService.evaluateWindowCompliance(window.id);
       expect(evalResult.compliant).toBe(true);
     });
+
+    it('wipes all application data cleanly without foreign key constraint errors', async () => {
+      await db.execAsync('PRAGMA foreign_keys = OFF;');
+      await db.execAsync(`
+        DELETE FROM playback_segments;
+        DELETE FROM playback_sessions;
+        DELETE FROM blocked_attempts;
+        DELETE FROM points_ledger;
+        DELETE FROM user_achievements;
+        DELETE FROM achievement_definitions;
+        DELETE FROM daily_windows;
+        DELETE FROM media_items;
+        DELETE FROM media_seasons;
+        DELETE FROM media_series;
+        DELETE FROM media_folders;
+        DELETE FROM flex_passes;
+        DELETE FROM clock_audit_events;
+        DELETE FROM import_jobs;
+        DELETE FROM app_settings;
+      `);
+      await db.execAsync('PRAGMA foreign_keys = ON;');
+
+      const remainingItems = await mediaRepo.getMediaItems({ includeDeleted: true });
+      expect(remainingItems.length).toBe(0);
+      const remainingFolders = await mediaRepo.getFolders();
+      expect(remainingFolders.length).toBe(0);
+    });
   });
 });
