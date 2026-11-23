@@ -49,19 +49,25 @@ export default function PrivacyScreen() {
     setShowDeleteModal(false);
     try {
       const db = await getDatabase();
+      await db.execAsync('PRAGMA foreign_keys = OFF;');
       await db.execAsync(`
-        DELETE FROM media_items;
-        DELETE FROM media_folders;
-        DELETE FROM media_series;
-        DELETE FROM media_seasons;
-        DELETE FROM daily_windows;
-        DELETE FROM playback_sessions;
         DELETE FROM playback_segments;
-        DELETE FROM flex_passes;
+        DELETE FROM playback_sessions;
         DELETE FROM blocked_attempts;
         DELETE FROM points_ledger;
+        DELETE FROM user_achievements;
+        DELETE FROM achievement_definitions;
+        DELETE FROM daily_windows;
+        DELETE FROM media_items;
+        DELETE FROM media_seasons;
+        DELETE FROM media_series;
+        DELETE FROM media_folders;
+        DELETE FROM flex_passes;
+        DELETE FROM clock_audit_events;
+        DELETE FROM import_jobs;
         DELETE FROM app_settings;
       `);
+      await db.execAsync('PRAGMA foreign_keys = ON;');
       router.replace('/(onboarding)/welcome');
     } catch (err) {
       console.error('Failed to clear app data:', err);
