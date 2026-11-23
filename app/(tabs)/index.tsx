@@ -1,6 +1,7 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,12 +12,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AllowanceCard,
   AllowanceStatus,
+  Button,
   Card,
   EmptyState,
+  Header,
   MediaRow,
   StatBox,
 } from '../../src/components';
 import { getDatabase } from '../../src/db/database';
+import { DisciplineService } from '../../src/features/discipline/disciplineService';
 import { formatMinuteOfDay12h } from '../../src/features/settings/settingsService';
 import { DailyWindowRepository } from '../../src/repositories/dailyWindowRepository';
 import { FlexPassRepository } from '../../src/repositories/flexPassRepository';
@@ -28,6 +32,7 @@ import { colors, radius, spacing, typography } from '../../src/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ limitHit?: string; title?: string; pausedAtMs?: string }>();
 
   const [resetTimeFormatted, setResetTimeFormatted] = useState('12:00 AM');
   const [allowanceStatus, setAllowanceStatus] = useState<AllowanceStatus>('available');
@@ -35,7 +40,22 @@ export default function HomeScreen() {
   const [isFlexActive, setIsFlexActive] = useState(false);
   const [totalXp, setTotalXp] = useState(0);
   const [consumedItem, setConsumedItem] = useState<MediaItem | null>(null);
+  const [suggestedItem, setSuggestedItem] = useState<MediaItem | null>(null);
+  const [rankTitle, setRankTitle] = useState('Beginner');
+  const [streakDays, setStreakDays] = useState(0);
   const [libraryCount, setLibraryCount] = useState({ movies: 0, series: 0, total: 0 });
+
+  useEffect(() => {
+    if (params.limitHit === 'true') {
+      const pausedSec = Math.floor((parseInt(params.pausedAtMs || '0', 10)) / 1000);
+      const mins = Math.floor(pausedSec / 60);
+      const secs = (pausedSec % 60).toString().padStart(2, '0');
+      Alert.alert(
+        'Daily Limit Reached (80 min)',
+        `Your 80-minute daily playback allowance has been used up! Playback of "${params.title || 'your video'}" was halted at ${mins}:${secs}. Your viewing allowance resets at ${resetTimeFormatted}.`
+      );
+    }
+  }, [params.limitHit, params.title, params.pausedAtMs, resetTimeFormatted]);
 
   useFocusEffect(
     useCallback(() => {
@@ -78,9 +98,30 @@ export default function HomeScreen() {
           const xp = await pointsRepo.getTotalXp();
           if (isMounted) setTotalXp(xp);
 
+          const discipline = new DisciplineService(db);
+          const rank = DisciplineService.calculateRank(xp);
+          const streak = await discipline.calculateCurrentStreak();
+          if (isMounted) {
+            setRankTitle(rank.rank);
+            setStreakDays(streak);
+          }
+
+          const completed = await db.getAllAsync<{ media_item_id: string }>(
+            'SELECT DISTINCT media_item_id FROM playback_sessions WHERE end_reason = "completed";'
+          );
+          const completedSet = new Set(completed.map((c) => c.media_item_id));
+
           const allMedia = await mediaRepo.getMediaItems();
           const allSeries = await mediaRepo.getSeries();
+          const firstUnwatched =
+            allMedia.find(
+              (m) =>
+                !completedSet.has(m.id) &&
+                (!m.duration_ms || m.playback_position_ms < m.duration_ms * 0.9)
+            ) || null;
+
           if (isMounted) {
+            setSuggestedItem(firstUnwatched);
             const movies = allMedia.filter((m) => m.kind === 'movie').length;
             setLibraryCount({
               movies,
@@ -109,6 +150,11 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <Header
+        title="RealGuard Movies"
+        rightActionLabel={isFlexActive ? 'Pass Active' : 'Flex Pass'}
+        onRightActionPress={() => router.push('/pass')}
+      />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -124,6 +170,19 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* 80-minute Daily Limit Hit Alert Banner */}
+        {(usedMs >= 4800000 || params.limitHit === 'true') && !isFlexActive && (
+          <View style={styles.limitHitBanner}>
+            <Text style={styles.limitHitBannerIcon}>🛑</Text>
+            <View style={styles.limitHitBannerContent}>
+              <Text style={styles.limitHitBannerTitle}>Daily 80-Minute Limit Reached</Text>
+              <Text style={styles.limitHitBannerSub}>
+                Playback paused. All videos locked until reset at {resetTimeFormatted}.
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* Primary Allowance Card */}
         <AllowanceCard
           status={allowanceStatus}
@@ -137,7 +196,11 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
-              {consumedItem ? 'Your selected title' : 'Your next watch'}
+              {consumedItem
+                ? 'Your selected title'
+                : suggestedItem
+                ? 'Up next to watch'
+                : 'Your next watch'}
             </Text>
             <Pressable
               onPress={() => router.push('/(tabs)/library')}
@@ -153,12 +216,14 @@ export default function HomeScreen() {
               id={consumedItem.id}
               title={consumedItem.title}
               kind={consumedItem.kind}
+              subtitle={consumedItem.episode_number ? `Episode ${consumedItem.episode_number}` : undefined}
               durationMinutes={
                 consumedItem.duration_ms
                   ? Math.round(consumedItem.duration_ms / 60000)
                   : undefined
               }
               isTodaySelected
+              tag="next"
               actionLabel="Resume"
               onPressAction={() =>
                 router.push({
@@ -166,13 +231,58 @@ export default function HomeScreen() {
                   params: { mediaId: consumedItem.id },
                 })
               }
+              onPressRow={() =>
+                router.push({
+                  pathname: '/player/[mediaId]',
+                  params: { mediaId: consumedItem.id },
+                })
+              }
             />
+          ) : suggestedItem ? (
+            <MediaRow
+              id={suggestedItem.id}
+              title={suggestedItem.title}
+              kind={suggestedItem.kind}
+              subtitle={suggestedItem.episode_number ? `Episode ${suggestedItem.episode_number}` : undefined}
+              durationMinutes={
+                suggestedItem.duration_ms
+                  ? Math.round(suggestedItem.duration_ms / 60000)
+                  : undefined
+              }
+              tag="next"
+              actionLabel="Play"
+              onPressAction={() =>
+                router.push({
+                  pathname: '/player/[mediaId]',
+                  params: { mediaId: suggestedItem.id },
+                })
+              }
+              onPressRow={() =>
+                router.push({
+                  pathname: '/player/[mediaId]',
+                  params: { mediaId: suggestedItem.id },
+                })
+              }
+            />
+          ) : libraryCount.total === 0 ? (
+            <Card variant="paper" style={styles.emptyPromptCard}>
+              <Text style={styles.promptTitle}>Your library is ready</Text>
+              <Text style={styles.promptSub}>
+                Import a folder or video files from your device to begin watching intentionally.
+              </Text>
+              <Button
+                title="Import Media  →"
+                onPress={() => router.push('/import')}
+                variant="primary"
+                size="medium"
+                style={styles.promptButton}
+              />
+            </Card>
           ) : (
             <Card variant="paper" style={styles.emptyPromptCard}>
-              <Text style={styles.promptTitle}>No active title selected today</Text>
+              <Text style={styles.promptTitle}>All caught up for now</Text>
               <Text style={styles.promptSub}>
-                Your daily allowance begins when you press play on a movie or
-                episode.
+                You have completed all titles in your library. Add more videos anytime!
               </Text>
             </Card>
           )}
@@ -184,15 +294,17 @@ export default function HomeScreen() {
             icon="♛"
             iconColor={colors.green}
             label="Current rank"
-            value="Focused"
+            value={rankTitle}
             subValue={`${totalXp} discipline XP`}
+            onPress={() => router.push('/(tabs)/rank')}
           />
           <StatBox
             icon="✦"
             iconColor={colors.amberDark}
             label="Consistency"
-            value="Day 1"
-            subValue="Current streak"
+            value={`${streakDays}d`}
+            subValue={streakDays === 1 ? '1 day streak' : `${streakDays} days streak`}
+            onPress={() => router.push('/(tabs)/stats')}
           />
         </View>
 
@@ -268,7 +380,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: 110,
   },
   headerRow: {
@@ -307,6 +419,33 @@ const styles = StyleSheet.create({
   allowanceCard: {
     marginBottom: spacing.xl,
   },
+  limitHitBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff1f0',
+    borderWidth: 1.5,
+    borderColor: '#ffccc7',
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  limitHitBannerIcon: {
+    fontSize: 24,
+    marginRight: spacing.md,
+  },
+  limitHitBannerContent: {
+    flex: 1,
+  },
+  limitHitBannerTitle: {
+    fontSize: typography.sizes.body,
+    fontWeight: typography.weights.bold,
+    color: '#cf1322',
+  },
+  limitHitBannerSub: {
+    fontSize: typography.sizes.small,
+    color: '#820014',
+    marginTop: 2,
+  },
   section: {
     marginBottom: spacing.xl,
   },
@@ -339,6 +478,9 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 4,
     lineHeight: 18,
+  },
+  promptButton: {
+    marginTop: spacing.md,
   },
   grid2: {
     flexDirection: 'row',
