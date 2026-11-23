@@ -91,6 +91,57 @@ export default function FolderDetailScreen() {
     !items.some((i) => i.id === currentWindow?.consumed_media_id);
   const isCapExhausted = (currentWindow?.used_playback_ms || 0) >= 4800000;
 
+  const handleRemoveFolder = () => {
+    if (!folder) return;
+    Alert.alert(
+      'Remove Folder',
+      `Remove folder "${folder.name}" and its ${items.length} ${
+        items.length === 1 ? 'video' : 'videos'
+      } from library?\n\n(Your original files on device storage will remain intact).`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const db = await getDatabase();
+              const repo = new MediaRepository(db);
+              await repo.removeFolder(folder.id);
+              router.replace('/(tabs)/library');
+            } catch (err) {
+              console.error('Failed to remove folder:', err);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRemoveItem = (item: MediaItem) => {
+    Alert.alert(
+      'Remove Video',
+      `Remove "${item.title}" from library?\n\n(Your original file on device storage will remain intact).`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const db = await getDatabase();
+              const repo = new MediaRepository(db);
+              await repo.softDeleteMediaItem(item.id);
+              setItems((prev) => prev.filter((i) => i.id !== item.id));
+            } catch (err) {
+              console.error('Failed to remove item:', err);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handlePlayItem = (item: MediaItem) => {
     router.push({
       pathname: '/player/[mediaId]',
@@ -131,6 +182,8 @@ export default function FolderDetailScreen() {
       <Header
         title={folder?.name || 'Folder Collection'}
         onBack={() => router.back()}
+        rightActionLabel="Remove"
+        onRightActionPress={handleRemoveFolder}
       />
       <View style={styles.container}>
         <View style={styles.headerInfo}>
@@ -168,10 +221,13 @@ export default function FolderDetailScreen() {
 
               let isLocked = false;
               if (!isFlexActive) {
-                if (isAnotherTitleConsumed || isCapExhausted) {
+                if (isCapExhausted) {
+                  // 80 min daily limit reached
                   isLocked = true;
-                } else if (isNext) {
-                  // For that day's item, automatically delete that lock symbol
+                } else if (isNext || isTodayConsumed) {
+                  // For that day's item or next in queue, automatically delete that lock symbol
+                  isLocked = false;
+                } else if (isWatched) {
                   isLocked = false;
                 } else {
                   isLocked = true;
@@ -198,6 +254,7 @@ export default function FolderDetailScreen() {
                   actionLabel={actionLabel}
                   onPressRow={() => handlePressItem(item, isLocked, tag)}
                   onPressAction={() => handlePressItem(item, isLocked, tag)}
+                  onPressRemove={() => handleRemoveItem(item)}
                 />
               );
             }}
