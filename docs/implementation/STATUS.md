@@ -212,6 +212,9 @@
   - Resolved `FOREIGN KEY constraint failed` error on "Clear App Data" by disabling foreign key enforcement (`PRAGMA foreign_keys = OFF;`) during the wipe, deleting in strict reverse dependency order across all 15 tables, and re-enabling foreign key integrity.
   - Added a static `Header` to the HomeScreen (`app/(tabs)/index.tsx`) displaying the "RealGuard Movies" title, branded logo emblem, and direct Flex Pass action button fixed above the scrollable content.
   - Upgraded the shared `Header` component to display the app launcher icon on all top-level tab screens.
+- **App Guide Routing Exemption**:
+  - Resolved automatic redirection bug in `app/_layout.tsx` where users opening `(onboarding)/guide` after completing onboarding were immediately redirected to `/(tabs)`.
+  - Added explicit exemption `!isGuideScreen` allowing the feature tour to be explored completely without premature redirection.
 - **Pre-Bundle Dockerization (< 30 MB Constraint)**:
   - Containerized the application prior to bundling with an ultra-lightweight, multi-stage, production-grade Docker architecture.
   - Base Image: `alpine:3.20` (~7.4 MB uncompressed).
