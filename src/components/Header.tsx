@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Image,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -41,7 +42,11 @@ export const Header: React.FC<HeaderProps> = ({
           </Pressable>
         ) : (
           <View style={styles.brandMark}>
-            <Text style={styles.brandMarkText}>◈</Text>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={styles.brandLogoImage}
+              resizeMode="cover"
+            />
           </View>
         )}
         <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
@@ -104,14 +109,13 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: radius.sm + 2,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
+    backgroundColor: '#0d1a15',
     marginRight: spacing.md,
   },
-  brandMarkText: {
-    fontSize: 16,
-    color: colors.mint,
+  brandLogoImage: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     fontSize: typography.sizes.h3 + 1,
