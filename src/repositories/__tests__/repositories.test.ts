@@ -139,6 +139,51 @@ describe('Repository Layer', () => {
       const activeItems = await repo.getMediaItems({ includeDeleted: false });
       expect(activeItems.length).toBe(0);
     });
+
+    it('creates and removes a folder and its media items', async () => {
+      const repo = new MediaRepository(db);
+      const folder = await repo.createFolder({
+        id: 'f1',
+        parent_folder_id: null,
+        name: 'Sci-Fi Collection',
+        origin: 'imported',
+        sort_order: 0,
+      });
+      expect(folder.name).toBe('Sci-Fi Collection');
+
+      await repo.createMediaItem({
+        id: 'm_f1',
+        kind: 'movie',
+        title: 'Interstellar',
+        series_id: null,
+        season_id: null,
+        episode_number: null,
+        folder_id: 'f1',
+        storage_key: 'file:///storage/interstellar.mp4',
+        source_filename: 'interstellar.mp4',
+        mime_type: 'video/mp4',
+        file_extension: 'mp4',
+        file_size_bytes: 500000000,
+        sha256: 'abc1234',
+        duration_ms: 7200000,
+        artwork_storage_key: null,
+        playback_position_ms: 0,
+        is_favorite: 0,
+        import_status: 'ready',
+        last_played_at_utc_ms: null,
+        deleted_at_utc_ms: null,
+      });
+
+      const foldersBefore = await repo.getFolders();
+      expect(foldersBefore.length).toBe(1);
+
+      await repo.removeFolder('f1');
+      const foldersAfter = await repo.getFolders();
+      expect(foldersAfter.length).toBe(0);
+
+      const itemsAfter = await repo.getMediaItems({ folderId: 'f1', includeDeleted: false });
+      expect(itemsAfter.length).toBe(0);
+    });
   });
 
   describe('BlockedAttemptsRepository', () => {
