@@ -1,11 +1,25 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getDatabase } from '../src/db/database';
 import { SettingsRepository } from '../src/repositories/settingsRepository';
-import { colors } from '../src/theme';
+import { colors, radius, spacing, typography } from '../src/theme';
+
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <SafeAreaView style={styles.errorContainer}>
+      <Text style={styles.errorTitle}>Something went wrong</Text>
+      <Text style={styles.errorMessage}>
+        {error?.message || 'An unexpected error occurred during rendering.'}
+      </Text>
+      <Pressable onPress={retry} style={styles.retryButton}>
+        <Text style={styles.retryText}>Reload ReelGuard</Text>
+      </Pressable>
+    </SafeAreaView>
+  );
+}
 
 export default function RootLayout() {
   const [isReady, setIsReady] = useState(false);
@@ -26,14 +40,6 @@ export default function RootLayout() {
 
         setIsOnboarded(onboarded);
         setIsReady(true);
-
-        const inOnboardingGroup = segments[0] === '(onboarding)';
-
-        if (!onboarded && !inOnboardingGroup) {
-          router.replace('/(onboarding)/welcome');
-        } else if (onboarded && inOnboardingGroup) {
-          router.replace('/(tabs)');
-        }
       } catch (error) {
         console.error('Initialization error:', error);
         if (isMounted) {
@@ -47,15 +53,18 @@ export default function RootLayout() {
     return () => {
       isMounted = false;
     };
-  }, [segments, router]);
+  }, []);
 
-  if (!isReady) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.green} />
-      </View>
-    );
-  }
+  useEffect(() => {
+    if (!isReady || !segments || !segments[0]) return;
+
+    const inOnboardingGroup = segments[0] === '(onboarding)';
+    if (!isOnboarded && !inOnboardingGroup && segments[0] === '(tabs)') {
+      router.replace('/(onboarding)/welcome');
+    } else if (isOnboarded && inOnboardingGroup) {
+      router.replace('/(tabs)');
+    }
+  }, [isReady, isOnboarded, segments, router]);
 
   return (
     <SafeAreaProvider>
@@ -103,6 +112,10 @@ export default function RootLayout() {
           options={{ headerShown: false }}
         />
         <Stack.Screen
+          name="player/[mediaId]"
+          options={{ headerShown: false, orientation: 'all' }}
+        />
+        <Stack.Screen
           name="history/index"
           options={{ headerShown: false }}
         />
@@ -130,6 +143,14 @@ export default function RootLayout() {
           name="settings/about"
           options={{ headerShown: false }}
         />
+        <Stack.Screen
+          name="settings/developer"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="settings/donate"
+          options={{ headerShown: false }}
+        />
       </Stack>
     </SafeAreaProvider>
   );
@@ -141,5 +162,40 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+    padding: spacing.xl,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorTitle: {
+    fontSize: typography.sizes.h2,
+    fontWeight: typography.weights.bold,
+    color: colors.ink,
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+  },
+  errorMessage: {
+    fontSize: typography.sizes.body,
+    color: colors.muted,
+    marginBottom: spacing.xl,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  retryButton: {
+    backgroundColor: colors.green,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.md,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  retryText: {
+    color: '#ffffff',
+    fontSize: typography.sizes.body,
+    fontWeight: typography.weights.bold,
   },
 });
