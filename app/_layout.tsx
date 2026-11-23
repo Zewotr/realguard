@@ -59,9 +59,11 @@ export default function RootLayout() {
     if (!isReady || !segments || !segments[0]) return;
 
     const inOnboardingGroup = segments[0] === '(onboarding)';
+    const isGuideScreen = inOnboardingGroup && segments[1] === 'guide';
+
     if (!isOnboarded && !inOnboardingGroup && segments[0] === '(tabs)') {
       router.replace('/(onboarding)/welcome');
-    } else if (isOnboarded && inOnboardingGroup) {
+    } else if (isOnboarded && inOnboardingGroup && !isGuideScreen) {
       router.replace('/(tabs)');
     }
   }, [isReady, isOnboarded, segments, router]);
