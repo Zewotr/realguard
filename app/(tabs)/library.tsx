@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -11,8 +12,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, EmptyState, Header, MediaRow } from '../../src/components';
 import { getDatabase } from '../../src/db/database';
+import { DailyWindowRepository } from '../../src/repositories/dailyWindowRepository';
+import { FlexPassRepository } from '../../src/repositories/flexPassRepository';
 import { MediaRepository } from '../../src/repositories/mediaRepository';
-import { MediaItem } from '../../src/repositories/types';
+import { DailyWindow, MediaFolder, MediaItem } from '../../src/repositories/types';
 import { colors, radius, spacing, typography } from '../../src/theme';
 
 type FilterType = 'all' | 'movie' | 'episode' | 'favorite';
@@ -22,6 +25,10 @@ export default function LibraryScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [items, setItems] = useState<MediaItem[]>([]);
+  const [folders, setFolders] = useState<MediaFolder[]>([]);
+  const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+  const [currentWindow, setCurrentWindow] = useState<DailyWindow | null>(null);
+  const [isFlexActive, setIsFlexActive] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useFocusEffect(
@@ -31,9 +38,23 @@ export default function LibraryScreen() {
         try {
           const db = await getDatabase();
           const repo = new MediaRepository(db);
+          const winRepo = new DailyWindowRepository(db);
+          const passRepo = new FlexPassRepository(db);
+
           const allItems = await repo.getMediaItems();
+          const allFolders = await repo.getFolders();
+          const win = await winRepo.getLatestWindow();
+          const pass = await passRepo.getActivePass(Date.now());
+          const completed = await db.getAllAsync<{ media_item_id: string }>(
+            'SELECT DISTINCT media_item_id FROM playback_sessions WHERE end_reason = "completed";'
+          );
+
           if (isMounted) {
             setItems(allItems);
+            setFolders(allFolders);
+            setCurrentWindow(win);
+            setIsFlexActive(pass !== null);
+            setCompletedIds(new Set(completed.map((c) => c.media_item_id)));
             setLoading(false);
           }
         } catch (err) {
@@ -63,6 +84,58 @@ export default function LibraryScreen() {
     }
     return true;
   });
+
+  const handleRemoveItem = (item: MediaItem) => {
+    Alert.alert(
+      'Remove Video',
+      `Remove "${item.title}" from your library?\n\n(Your original video file on device storage will remain intact).`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const db = await getDatabase();
+              const repo = new MediaRepository(db);
+              await repo.softDeleteMediaItem(item.id);
+              setItems((prev) => prev.filter((i) => i.id !== item.id));
+            } catch (err) {
+              console.error('Failed to remove item:', err);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRemoveFolder = (folder: MediaFolder) => {
+    const count = items.filter((i) => i.folder_id === folder.id).length;
+    Alert.alert(
+      'Remove Folder',
+      `Remove folder "${folder.name}" and its ${count} ${
+        count === 1 ? 'video' : 'videos'
+      } from your library?\n\n(Your original files on device storage will remain intact).`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const db = await getDatabase();
+              const repo = new MediaRepository(db);
+              await repo.removeFolder(folder.id);
+              setFolders((prev) => prev.filter((f) => f.id !== folder.id));
+              setItems((prev) => prev.filter((i) => i.folder_id !== folder.id));
+            } catch (err) {
+              console.error('Failed to remove folder:', err);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -151,36 +224,153 @@ export default function LibraryScreen() {
             data={filteredItems}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => {
-              const handleOpen = () => {
-                if (item.kind === 'movie') {
-                  router.push({
-                    pathname: '/library/movie/[id]',
-                    params: { id: item.id },
-                  });
-                } else if (item.series_id) {
-                  router.push({
-                    pathname: '/library/series/[id]',
-                    params: { id: item.series_id },
-                  });
+              const isWatched =
+                completedIds.has(item.id) ||
+                (Boolean(item.duration_ms) &&
+                  item.duration_ms! > 0 &&
+                  item.playback_position_ms >= item.duration_ms! * 0.9);
+              const isTodayConsumed = currentWindow?.consumed_media_id === item.id;
+              const isCapExhausted = (currentWindow?.used_playback_ms || 0) >= 4800000;
+
+              // Determine next video to watch
+              const firstUnwatched = filteredItems.find(
+                (i) =>
+                  !completedIds.has(i.id) &&
+                  (!i.duration_ms || i.playback_position_ms < i.duration_ms * 0.9)
+              );
+              const isNext =
+                !isWatched &&
+                (isTodayConsumed || (firstUnwatched && firstUnwatched.id === item.id));
+
+              let tag: 'next' | 'watched' | 'waiting' = 'waiting';
+              if (isWatched) {
+                tag = 'watched';
+              } else if (isNext) {
+                tag = 'next';
+              } else {
+                tag = 'waiting';
+              }
+
+              // Lock determination: till video duration hits 80 min, allow user to unlock
+              let isLocked = false;
+              if (!isFlexActive) {
+                if (isCapExhausted) {
+                  // 80 min reached: lock all videos!
+                  isLocked = true;
+                } else if (isNext || isTodayConsumed) {
+                  // Today's active/next video: automatically delete lock symbol
+                  isLocked = false;
+                } else if (isWatched) {
+                  isLocked = false;
+                } else {
+                  // Upcoming video in sequence waiting for its turn
+                  isLocked = true;
                 }
+              }
+
+              const handlePress = () => {
+                if (isLocked) {
+                  if (isCapExhausted) {
+                    Alert.alert(
+                      'Daily Limit Reached (80 min)',
+                      'Today’s 80-minute playback allowance has been used up. It resets at midnight, or you can activate a Flex Pass.'
+                    );
+                  } else {
+                    Alert.alert(
+                      'Video Locked',
+                      'This video is waiting for its turn in sequence. Complete today’s video first or activate a Flex Pass!'
+                    );
+                  }
+                  return;
+                }
+
+                // Unlocked: directly open player!
+                router.push({
+                  pathname: '/player/[mediaId]',
+                  params: { mediaId: item.id },
+                });
               };
+
+              const actionLabel =
+                isTodayConsumed && item.playback_position_ms > 0 ? 'Resume' : 'Play';
 
               return (
                 <MediaRow
                   id={item.id}
                   title={item.title}
                   kind={item.kind}
+                  subtitle={item.episode_number ? `Episode ${item.episode_number}` : undefined}
                   durationMinutes={
                     item.duration_ms
                       ? Math.round(item.duration_ms / 60000)
                       : undefined
                   }
-                  actionLabel="Open"
-                  onPressRow={handleOpen}
-                  onPressAction={handleOpen}
+                  isTodaySelected={isTodayConsumed}
+                  tag={tag}
+                  isLocked={isLocked}
+                  actionLabel={actionLabel}
+                  onPressRow={handlePress}
+                  onPressAction={handlePress}
+                  onPressRemove={() => handleRemoveItem(item)}
                 />
               );
             }}
+            ListHeaderComponent={
+              folders.length > 0 ? (
+                <View style={styles.foldersSection}>
+                  <Text style={styles.sectionHeading}>IMPORTED STORAGE FOLDERS</Text>
+                  {folders.map((folder) => {
+                    const folderItemsCount = items.filter(
+                      (i) => i.folder_id === folder.id
+                    ).length;
+                    return (
+                      <View key={folder.id} style={styles.folderCard}>
+                        <Pressable
+                          style={styles.folderCardMain}
+                          onPress={() =>
+                            router.push({
+                              pathname: '/library/folder/[id]',
+                              params: { id: folder.id },
+                            })
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`Open folder ${folder.name}`}
+                        >
+                          <View style={styles.folderIconBox}>
+                            <Text style={styles.folderIconText}>📁</Text>
+                          </View>
+                          <View style={styles.folderInfo}>
+                            <Text style={styles.folderName} numberOfLines={1}>
+                              {folder.name}
+                            </Text>
+                            <Text style={styles.folderCount}>
+                              {folderItemsCount} {folderItemsCount === 1 ? 'video' : 'videos'}
+                            </Text>
+                          </View>
+                          <Text style={styles.folderOpenChevron}>›</Text>
+                        </Pressable>
+
+                        <Pressable
+                          onPress={() => handleRemoveFolder(folder)}
+                          style={({ pressed }) => [
+                            styles.removeFolderButton,
+                            pressed && styles.removeFolderButtonPressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove folder ${folder.name}`}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Text style={styles.removeFolderText}>✕ Remove</Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                  <Text style={[styles.sectionHeading, { marginTop: spacing.md }]}>
+                    ALL MEDIA FILES
+                  </Text>
+                </View>
+              ) : undefined
+            }
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
           />
@@ -283,6 +473,80 @@ const styles = StyleSheet.create({
   },
   emptyState: {
     marginTop: spacing.xl,
+  },
+  foldersSection: {
+    marginBottom: spacing.md,
+  },
+  sectionHeading: {
+    fontSize: typography.sizes.micro,
+    fontWeight: typography.weights.bold,
+    color: colors.muted,
+    letterSpacing: 1.2,
+    marginBottom: spacing.xs + 2,
+  },
+  folderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.lg,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  folderCardMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  folderIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.greenSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  folderIconText: {
+    fontSize: 20,
+  },
+  folderInfo: {
+    flex: 1,
+  },
+  folderName: {
+    fontSize: typography.sizes.body,
+    fontWeight: typography.weights.bold,
+    color: colors.ink,
+  },
+  folderCount: {
+    fontSize: typography.sizes.small - 1,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  folderOpenChevron: {
+    fontSize: 20,
+    color: colors.muted,
+    marginRight: spacing.sm,
+  },
+  removeFolderButton: {
+    backgroundColor: '#fff0ee',
+    borderWidth: 1,
+    borderColor: '#f9c8c5',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: 36,
+  },
+  removeFolderButtonPressed: {
+    backgroundColor: '#fcdcd9',
+  },
+  removeFolderText: {
+    fontSize: typography.sizes.small - 1,
+    fontWeight: typography.weights.bold,
+    color: colors.redDark,
   },
   listContent: {
     paddingBottom: 110,
