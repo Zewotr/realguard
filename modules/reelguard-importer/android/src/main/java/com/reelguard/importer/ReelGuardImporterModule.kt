@@ -17,6 +17,28 @@ class ReelGuardImporterModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("ReelGuardImporter")
 
+        Function("getVideoDurationMs") { uriOrPath: String ->
+            val context = appContext.reactContext ?: return@Function 0L
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                if (uriOrPath.startsWith("content://")) {
+                    retriever.setDataSource(context, Uri.parse(uriOrPath))
+                } else {
+                    var path = uriOrPath
+                    if (path.startsWith("file://")) {
+                        path = Uri.parse(path).path ?: path
+                    }
+                    retriever.setDataSource(path)
+                }
+                val durStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                durStr?.toLongOrNull() ?: 0L
+            } catch (e: Exception) {
+                0L
+            } finally {
+                try { retriever.release() } catch (ignored: Exception) {}
+            }
+        }
+
         Function("takePersistablePermission") { uriString: String ->
             val context = appContext.reactContext ?: return@Function false
             try {
@@ -69,11 +91,26 @@ class ReelGuardImporterModule : Module() {
 
                             if (mime.startsWith("video/") || videoExtensions.contains(ext)) {
                                 val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                                var durMs = 0L
+                                try {
+                                    val retriever = android.media.MediaMetadataRetriever()
+                                    retriever.setDataSource(context, fileUri)
+                                    val durStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                    durMs = durStr?.toLongOrNull() ?: 0L
+                                    retriever.release()
+                                } catch (ignored: Exception) {}
+
+                                // If video duration is less than 20 min (1,200,000 ms), skip!
+                                if (durMs in 1 until 1200000L) {
+                                    continue
+                                }
+
                                 results.add(mapOf(
                                     "uri" to fileUri.toString(),
                                     "name" to name,
                                     "size" to size.toDouble(),
-                                    "mimeType" to mime
+                                    "mimeType" to mime,
+                                    "durationMs" to durMs.toDouble()
                                 ))
                             }
                         }
@@ -95,11 +132,26 @@ class ReelGuardImporterModule : Module() {
                             if (file.isFile) {
                                 val ext = file.extension.lowercase()
                                 if (videoExtensions.contains(ext)) {
+                                    var durMs = 0L
+                                    try {
+                                        val retriever = android.media.MediaMetadataRetriever()
+                                        retriever.setDataSource(file.absolutePath)
+                                        val durStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                        durMs = durStr?.toLongOrNull() ?: 0L
+                                        retriever.release()
+                                    } catch (ignored: Exception) {}
+
+                                    // If video duration is less than 20 min (1,200,000 ms), skip!
+                                    if (durMs in 1 until 1200000L) {
+                                        return@forEach
+                                    }
+
                                     results.add(mapOf(
                                         "uri" to "file://${file.absolutePath}",
                                         "name" to file.name,
                                         "size" to file.length().toDouble(),
-                                        "mimeType" to "video/$ext"
+                                        "mimeType" to "video/$ext",
+                                        "durationMs" to durMs.toDouble()
                                     ))
                                 }
                             }
