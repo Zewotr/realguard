@@ -17,6 +17,7 @@ import { getDatabase } from '../../src/db/database';
 import { ImporterService } from '../../src/features/importer/importerService';
 import { useImportStore } from '../../src/features/importer/importStore';
 import { parseFilenameMetadata } from '../../src/features/importer/metadataParser';
+import { getVideoDurationMs } from '../../src/native/importer';
 import { MediaRepository } from '../../src/repositories/mediaRepository';
 import { colors, radius, shadows, spacing, typography } from '../../src/theme';
 
@@ -107,10 +108,19 @@ export default function ImportHubScreen() {
       });
       const existingByUri = new Set(existingItems.map((i) => i.storage_key));
 
-      // Import each video file directly by path reference (zero copy!)
+      let skippedUnder20Min = 0;
+
+      // Import each video file directly by path reference (zero copy pointer!)
       for (let i = 0; i < videoFiles.length; i++) {
         const { uri, name } = videoFiles[i];
         if (existingByUri.has(uri)) continue;
+
+        // Check video duration (Item 3: If video duration is less than 20 min, don't import that video)
+        const durationMs = getVideoDurationMs(uri);
+        if (durationMs > 0 && durationMs < 20 * 60 * 1000) {
+          skippedUnder20Min++;
+          continue; // Skip videos under 20 minutes!
+        }
 
         const metadata = parseFilenameMetadata(name);
         const ext = name.split('.').pop() || 'mp4';
@@ -163,7 +173,7 @@ export default function ImportHubScreen() {
           file_extension: ext,
           file_size_bytes: 0,
           sha256: `sha_${name}_${uri}`,
-          duration_ms: null,
+          duration_ms: durationMs > 0 ? durationMs : 45 * 60 * 1000,
           artwork_storage_key: null,
           playback_position_ms: 0,
           is_favorite: 0,
@@ -174,6 +184,13 @@ export default function ImportHubScreen() {
       }
 
       setLoading(false);
+
+      if (skippedUnder20Min > 0) {
+        Alert.alert(
+          'Short Videos Excluded',
+          `Skipped ${skippedUnder20Min} video(s) under 20 minutes. ReelGuard only imports full-length content (>= 20 minutes).`
+        );
+      }
 
       // Directly open the folder so the user sees all episodes in that folder!
       router.push({
