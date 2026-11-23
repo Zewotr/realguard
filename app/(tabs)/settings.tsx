@@ -75,14 +75,40 @@ export default function SettingsScreen() {
           />
         </Card>
 
+        {/* Developer & Support Card */}
+        <Card variant="paper" style={styles.card}>
+          <Text style={styles.sectionHeader}>DEVELOPER & COMMUNITY</Text>
+
+          <SettingRow
+            title="Developer"
+            subtitle="Zewotr Lamesginew (@Zewotr) · Portfolio & GitHub"
+            valueText="Profile ↗"
+            onPress={() => router.push('/settings/developer' as any)}
+          />
+
+          <SettingRow
+            title="Buy Me a Coffee"
+            subtitle="Telebirr, CBE, Abyssinia, Bybit, BuyMeCoffee & Crypto"
+            valueText="☕ Donate"
+            onPress={() => router.push('/settings/donate' as any)}
+            isLast
+          />
+        </Card>
+
         {/* Support & About Card */}
         <Card variant="paper" style={styles.card}>
           <Text style={styles.sectionHeader}>SUPPORT & TRANSPARENCY</Text>
 
           <SettingRow
+            title="What You Can Do (App Guide)"
+            subtitle="Features, pointer library, locks & 80m daily limit"
+            onPress={() => router.push('/(onboarding)/guide' as any)}
+          />
+
+          <SettingRow
             title="Help & About"
             subtitle="Supported codecs, FAQ, legal boundaries, v1.0.0"
-            onPress={() => router.push('/settings/about')}
+            onPress={() => router.push('/settings/about' as any)}
             isLast
           />
         </Card>
