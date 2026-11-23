@@ -173,6 +173,45 @@
 - **Full Media Player Controls & Completion Prompt**:
   - Integrated speed selector (`0.75x`, `1.0x`, `1.25x`, `1.5x`, `2.0x`), captions toggle (`[CC]`), screen rotate button (`🔄 Rotate` / `⛶ 90°`), and 10s skip controls.
   - Integrated completion dialog prompting user to delete the finished file to free storage and unlock the next episode for tomorrow, or keep it in the library.
+- **Lock Key Visibility in List View Mode**:
+  - Wired `isLocked` state in `app/(tabs)/library.tsx` list view.
+  - Locked videos display a high-contrast 40x40dp lock icon `🔒` on the right side.
+  - Active/next unlocked videos display green `Play`/`Resume` buttons with `NEXT` tag.
+  - Tapping locked rows opens alerts explaining the daily 80-minute allowance or sequence rules.
+- **Duration-Based Unlocking & Mid-Video 80-Minute Halt**:
+  - Users can unlock and watch media until the 80-minute daily budget is filled.
+  - If 80 minutes is reached in the middle of playback: immediately halts playback, saves `playback_position_ms` in SQLite, closes the segment, and redirects to HomeScreen (`/(tabs)`).
+  - HomeScreen displays a prominent alert banner: *"Daily 80-Minute Limit Reached — Playback paused at {mm:ss}. Allowance resets at {time}."*
+- **20-Minute Video Import Filter**:
+  - Added native `MediaMetadataRetriever` extraction in `ReelGuardImporterModule.kt` and `getVideoDurationMs` in `src/native/importer`.
+  - Both folder scanning and file picker automatically filter out videos shorter than 20 minutes (`< 1,200,000 ms`), alerting the user of excluded short clips.
+- **Pointer-Based Storage Architecture & Visual Video Decoding**:
+  - Retains original storage path pointers (`/storage/emulated/0/...` or `content://...`) without copying files into cache or app-private storage, consuming 0 MB of duplicate storage like VLC and MX Player.
+  - Fixed URI pointer resolution in `app/player/[mediaId].tsx` ensuring absolute filesystem paths are prefixed with `file://`.
+  - Configured `ExpoVideoGuardedPlayerView` with `surfaceType: 'texture'`, explicit 100% dimensions, and dynamic `replaceAsync` source loading so the video surface visually renders and decodes on physical devices.
+- **Cinematic Startup Splash & App Icon Configuration**:
+  - Configured `app.json` splash image pointing to `assets/logo.png` with `#0d1a15` dark background and adaptive icon foreground.
+  - Redesigned `app/index.tsx` to render a branded startup screen with smooth fade-in, "RealGuard Movies" typography, and illuminated mint progress bar, replacing the plain black-text-on-white screen.
+- **"What You Can Do" First-Time User Onboarding Guide**:
+  - Created interactive 5-step feature tour in `app/(onboarding)/guide.tsx` detailing zero-storage pointer importing, 80-minute daily budget, sequential locking/unlocking, monthly Flex Pass, and player controls.
+  - Added "See what you can do with app" CTA in `app/(onboarding)/welcome.tsx` with option to skip directly to rules.
+  - Linked guide into Settings menu under "Support & Transparency".
+- **Developer Profile (@Zewotr) & Live GitHub Integration**:
+  - Built `app/settings/developer.tsx` presenting developer profile for Zewotr Lamesginew (@Zewotr) with dynamic GitHub API fetching (`https://api.github.com/users/Zewotr`) and graceful offline fallback.
+  - Showcases bio, location (Addis Ababa, Ethiopia), repositories, followers, tech stack, and featured systems (RealGuard Movies, LendSwift, YunMall, Medcare, Siraye).
+- **"Buy Me a Coffee" Multi-Rail Support**:
+  - Built `app/settings/donate.tsx` supporting both local Ethiopian rails (Telebirr with USSD dialer, Commercial Bank of Ethiopia / CBE, Bank of Abyssinia, Jami) and international payment methods (BuyMeACoffee, Bybit UID, USDT TRC-20, USDT BEP-20, Bitcoin).
+  - Wired into `app/(tabs)/settings.tsx` with dedicated "Developer & Community" section.
+- **Imported File & Folder Removal Actions**:
+  - Added `removeFolder(folderId)` to `MediaRepository` with soft-deletion of assigned media items and SQLite folder cleanup.
+  - Enhanced `MediaRow` component with `onPressRemove` support and a dedicated 36x36dp remove button (`✕`) across Library, Folder, and Season screens.
+  - Implemented imported folders overview in `app/(tabs)/library.tsx` with direct `✕ Remove` button for each folder and item.
+  - Added folder-level remove action in `app/library/folder/[id].tsx` header.
+  - Added safety confirmation alerts across all remove actions ensuring user awareness that original storage files remain safe.
+- **Privacy Clear Data Foreign Key Fix & Static Home Header**:
+  - Resolved `FOREIGN KEY constraint failed` error on "Clear App Data" by disabling foreign key enforcement (`PRAGMA foreign_keys = OFF;`) during the wipe, deleting in strict reverse dependency order across all 15 tables, and re-enabling foreign key integrity.
+  - Added a static `Header` to the HomeScreen (`app/(tabs)/index.tsx`) displaying the "RealGuard Movies" title, branded logo emblem, and direct Flex Pass action button fixed above the scrollable content.
+  - Upgraded the shared `Header` component to display the app launcher icon on all top-level tab screens.
 - **Pre-Bundle Dockerization (< 30 MB Constraint)**:
   - Containerized the application prior to bundling with an ultra-lightweight, multi-stage, production-grade Docker architecture.
   - Base Image: `alpine:3.20` (~7.4 MB uncompressed).
@@ -206,7 +245,7 @@ PASS src/features/__tests__/services.test.ts
 PASS src/features/importer/__tests__/metadataParser.test.ts
 
 Test Suites: 15 passed, 15 total
-Tests:       85 passed, 85 total
+Tests:       87 passed, 87 total
 Snapshots:   0 total
 ```
 
