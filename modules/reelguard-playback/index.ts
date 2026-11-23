@@ -1,4 +1,4 @@
-import { requireNativeModule, EventEmitter } from 'expo-modules-core';
+import { requireOptionalNativeModule, EventEmitter } from 'expo-modules-core';
 
 export type ArmWatchdogResult = {
   armed: boolean;
@@ -26,8 +26,10 @@ let NativePlaybackModule: any = null;
 let playbackEmitter: EventEmitter<ReelGuardPlaybackEvents> | null = null;
 
 try {
-  NativePlaybackModule = requireNativeModule('ReelGuardPlayback');
-  playbackEmitter = new EventEmitter<ReelGuardPlaybackEvents>(NativePlaybackModule);
+  NativePlaybackModule = requireOptionalNativeModule('ReelGuardPlayback');
+  if (NativePlaybackModule) {
+    playbackEmitter = new EventEmitter<ReelGuardPlaybackEvents>(NativePlaybackModule);
+  }
 } catch {
   NativePlaybackModule = null;
   playbackEmitter = null;
@@ -151,8 +153,10 @@ let ExpoVideoComponents: {
 } | null = null;
 
 try {
+  const { requireOptionalNativeModule } = require('expo-modules-core');
+  const nativeVideo = requireOptionalNativeModule?.('ExpoVideo');
   const expoVideo = require('expo-video');
-  if (expoVideo && expoVideo.useVideoPlayer && expoVideo.VideoView) {
+  if (nativeVideo && expoVideo && expoVideo.useVideoPlayer && expoVideo.VideoView) {
     ExpoVideoComponents = {
       useVideoPlayer: expoVideo.useVideoPlayer,
       VideoView: expoVideo.VideoView,
@@ -247,12 +251,43 @@ const ExpoVideoGuardedPlayerView: React.FC<GuardedPlayerViewProps> = (props) => 
     };
   }, [player, props.onPlaybackProgress, props.onPlaybackEnded]);
 
+  // Handle videoUri updates / loading
+  useEffect(() => {
+    if (props.videoUri && player) {
+      try {
+        if (typeof player.replaceAsync === 'function') {
+          player.replaceAsync(props.videoUri).then(() => {
+            if (props.playbackPositionMs && props.playbackPositionMs > 0) {
+              player.currentTime = props.playbackPositionMs / 1000;
+            }
+            if (!props.isPaused) {
+              player.play();
+            }
+          }).catch((err: any) => {
+            console.warn('replaceAsync error:', err);
+          });
+        } else if (typeof player.replace === 'function') {
+          player.replace(props.videoUri);
+          if (props.playbackPositionMs && props.playbackPositionMs > 0) {
+            player.currentTime = props.playbackPositionMs / 1000;
+          }
+          if (!props.isPaused) {
+            player.play();
+          }
+        }
+      } catch (err) {
+        console.warn('Error loading video source:', err);
+      }
+    }
+  }, [props.videoUri, player]);
+
   return React.createElement(VideoView, {
     player,
-    style: props.style,
+    style: [{ width: '100%', height: '100%' }, props.style],
     nativeControls: false,
     allowsFullscreen: false,
     contentFit: 'contain',
+    surfaceType: 'texture',
   });
 };
 
