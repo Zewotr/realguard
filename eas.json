@@ -17,6 +17,16 @@
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
       },
       "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a -Pandroid.enableShrinkResourcesInReleaseBuilds=true"
+      }
+    },
+    "preview-universal": {
+      "distribution": "internal",
+      "env": {
+        "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
+      },
+      "android": {
         "buildType": "apk"
       }
     },
