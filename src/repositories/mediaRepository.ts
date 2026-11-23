@@ -157,6 +157,21 @@ export class MediaRepository {
     return created;
   }
 
+  async removeFolder(folderId: string): Promise<void> {
+    const now = Date.now();
+    await this.db.runAsync(
+      'UPDATE media_items SET deleted_at_utc_ms = ?, import_status = ?, folder_id = ? WHERE folder_id = ?;',
+      now,
+      'deleted',
+      null,
+      folderId
+    );
+    await this.db.runAsync(
+      'DELETE FROM media_folders WHERE id = ?;',
+      folderId
+    );
+  }
+
   // Series
   async getSeries(): Promise<MediaSeries[]> {
     return this.db.getAllAsync<MediaSeries>(
