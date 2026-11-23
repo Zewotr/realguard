@@ -113,6 +113,30 @@ export default function SeasonDetailScreen() {
     });
   };
 
+  const handleRemoveEpisode = (item: MediaItem) => {
+    Alert.alert(
+      'Remove Episode',
+      `Remove "${item.title}" from library?\n\n(Your original file on device storage will remain intact).`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const db = await getDatabase();
+              const repo = new MediaRepository(db);
+              await repo.softDeleteMediaItem(item.id);
+              setEpisodes((prev) => prev.filter((e) => e.id !== item.id));
+            } catch (err) {
+              console.error('Failed to remove episode:', err);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handlePressEpisode = (item: MediaItem, isLocked: boolean, tag: string) => {
     if (isLocked) {
       if (isCapExhausted) {
@@ -180,13 +204,16 @@ export default function SeasonDetailScreen() {
 
             let isLocked = false;
             if (!isFlexActive) {
-              if (isAnotherTitleConsumed || isCapExhausted) {
+              if (isCapExhausted) {
+                // 80 min daily limit reached
                 isLocked = true;
-              } else if (isNext) {
+              } else if (isNext || isTodayConsumed) {
                 // "for that days episode automatically delete that lock symbol"
                 isLocked = false;
+              } else if (isWatched) {
+                isLocked = false;
               } else {
-                // All other episodes (subsequent or completed) locked for today
+                // Upcoming episodes in sequence
                 isLocked = true;
               }
             }
@@ -206,6 +233,7 @@ export default function SeasonDetailScreen() {
                 actionLabel={actionLabel}
                 onPressAction={() => handlePressEpisode(item, isLocked, tag)}
                 onPressRow={() => handlePressEpisode(item, isLocked, tag)}
+                onPressRemove={() => handleRemoveEpisode(item)}
               />
             );
           }}
