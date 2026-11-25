@@ -48,6 +48,13 @@
 - `app/import/progress.tsx` (Screen 13): Streaming progress bar, per-file streaming indicator, cancel button, completion screen.
 - `app/library/movie/[id].tsx` (Screen 9): Movie detail with artwork, file metadata, resume position, favorite toggle, delete modal, and allowance eligibility indicator.
 - `app/library/series/[id].tsx` (Screen 7): Series overview with season listing and episode counts.
+
+### 5. Expo Go & Runtime Navigation Fixes
+- Removed render-phase `<Redirect>` race in `app/index.tsx` in favor of asynchronous, tick-safe `router.replace` navigation.
+- Removed competing imperative navigation `useEffect` from `app/_layout.tsx` to prevent root stack mounting race conditions.
+- Explicitly registered stack screens in `app/(onboarding)/_layout.tsx`.
+- Removed deprecated `extra.router.asyncRoutes` web configuration in `app.json`.
+- All 87 unit tests and Android Metro bytecode bundling (1269 modules) verified passing.
 - `app/library/season/[id].tsx` (Screen 8): Ordered episode list with play controls (no autoplay next episode).
 - `app/library/folder/[id].tsx` (Screen 6): Collection/folder contents.
 - `app/(tabs)/library.tsx` & `app/(tabs)/index.tsx`: Updated with live `useFocusEffect` hooks to dynamically reflect imported titles.
