@@ -9,7 +9,12 @@ export default function OnboardingLayout() {
         headerShown: false,
         contentStyle: { backgroundColor: colors.paper },
       }}
-    />
+    >
+      <Stack.Screen name="welcome" />
+      <Stack.Screen name="rules" />
+      <Stack.Screen name="timezone" />
+      <Stack.Screen name="guide" />
+    </Stack>
   );
 }
 
