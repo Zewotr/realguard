@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +13,7 @@ import { SettingsRepository } from '../src/repositories/settingsRepository';
 import { colors, radius, spacing, typography } from '../src/theme';
 
 export default function Index() {
-  const [target, setTarget] = useState<string | null>(null);
+  const router = useRouter();
   const [fadeAnim] = useState(new Animated.Value(0));
 
   useEffect(() => {
@@ -40,13 +40,13 @@ export default function Index() {
 
         setTimeout(() => {
           if (isMounted) {
-            setTarget(nextRoute);
+            router.replace(nextRoute as any);
           }
         }, delay);
       } catch (e) {
         setTimeout(() => {
           if (isMounted) {
-            setTarget('/(onboarding)/welcome');
+            router.replace('/(onboarding)/welcome');
           }
         }, minSplashDuration);
       }
@@ -57,34 +57,30 @@ export default function Index() {
     return () => {
       isMounted = false;
     };
-  }, [fadeAnim]);
+  }, [fadeAnim, router]);
 
-  if (!target) {
-    return (
-      <View style={styles.splashContainer}>
-        <Animated.View style={[styles.contentBox, { opacity: fadeAnim }]}>
-          <View style={styles.logoWrapper}>
-            <Image
-              source={require('../assets/logo.png')}
-              style={styles.logoImage}
-              resizeMode="cover"
-            />
-          </View>
-          <Text style={styles.appTitle}>RealGuard Movies</Text>
-          <Text style={styles.tagline}>
-            Intentional Cinema · Focus Shield
-          </Text>
+  return (
+    <View style={styles.splashContainer}>
+      <Animated.View style={[styles.contentBox, { opacity: fadeAnim }]}>
+        <View style={styles.logoWrapper}>
+          <Image
+            source={require('../assets/logo.png')}
+            style={styles.logoImage}
+            resizeMode="cover"
+          />
+        </View>
+        <Text style={styles.appTitle}>RealGuard Movies</Text>
+        <Text style={styles.tagline}>
+          Intentional Cinema · Focus Shield
+        </Text>
 
-          <View style={styles.loadingBarContainer}>
-            <View style={styles.loadingBarGlow} />
-          </View>
-          <ActivityIndicator size="small" color="#167A59" style={styles.spinner} />
-        </Animated.View>
-      </View>
-    );
-  }
-
-  return <Redirect href={target as any} />;
+        <View style={styles.loadingBarContainer}>
+          <View style={styles.loadingBarGlow} />
+        </View>
+        <ActivityIndicator size="small" color="#167A59" style={styles.spinner} />
+      </Animated.View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
