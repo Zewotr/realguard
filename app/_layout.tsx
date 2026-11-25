@@ -1,10 +1,8 @@
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { getDatabase } from '../src/db/database';
-import { SettingsRepository } from '../src/repositories/settingsRepository';
 import { colors, radius, spacing, typography } from '../src/theme';
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
@@ -22,52 +20,6 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 }
 
 export default function RootLayout() {
-  const [isReady, setIsReady] = useState(false);
-  const [isOnboarded, setIsOnboarded] = useState(false);
-  const segments = useSegments();
-  const router = useRouter();
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function checkAuthRouting() {
-      try {
-        const db = await getDatabase();
-        const settingsRepo = new SettingsRepository(db);
-        const onboarded = await settingsRepo.isOnboardingCompleted();
-
-        if (!isMounted) return;
-
-        setIsOnboarded(onboarded);
-        setIsReady(true);
-      } catch (error) {
-        console.error('Initialization error:', error);
-        if (isMounted) {
-          setIsReady(true);
-        }
-      }
-    }
-
-    checkAuthRouting();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isReady || !segments || !segments[0]) return;
-
-    const inOnboardingGroup = segments[0] === '(onboarding)';
-    const isGuideScreen = inOnboardingGroup && segments[1] === 'guide';
-
-    if (!isOnboarded && !inOnboardingGroup && segments[0] === '(tabs)') {
-      router.replace('/(onboarding)/welcome');
-    } else if (isOnboarded && inOnboardingGroup && !isGuideScreen) {
-      router.replace('/(tabs)');
-    }
-  }, [isReady, isOnboarded, segments, router]);
-
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
